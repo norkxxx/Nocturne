@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Version>1.0.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared.cs"/><Compile Include="../Descriptions.cs"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(LocalCore)'==''">
+    <!-- Target the oldest host. SPT also checks the Core assembly version at load time. -->
+    <PackageReference Include="SPTarkov.Server.Core" Version="[4.1.0]"/>
+    <PackageReference Include="SPTarkov.Common" Version="[4.1.0]"/>
+    <PackageReference Include="SPTarkov.DI" Version="[4.1.0]"/>
+    <PackageReference Include="SPTarkov.Reflection" Version="[4.1.0]"/>
+  </ItemGroup>
+  <!-- Optional offline compilation with the official 4.1.0 runtime's reference folder. -->
+  <ItemGroup Condition="'$(LocalCore)'!=''">
+    <Reference Include="$(LocalCore)/SPTarkov.*.dll;$(LocalCore)/0Harmony.dll;$(LocalCore)/SemanticVersioning.dll;$(LocalCore)/FastCloner.dll;$(LocalCore)/ZLinq.dll" Private="false"/>
+  </ItemGroup>
+</Project>
