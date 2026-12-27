@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>NOCTURNE 1.0.0 / Разбор рейда</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5e9ec;background:#101316;font:15px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:0 auto 34px}header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid #30373d;letter-spacing:1.2px;font-size:13px;font-weight:650}header b{font-size:20px;letter-spacing:1px}header i{display:block;width:20px;height:21px;border-inline:7px solid #e5bd73;transform:skewX(-22deg);margin:0 6px}
+header span:first-of-type{margin-right:auto}h1{font-size:clamp(24px,4vw,36px);margin:26px 0 4px;line-height:1.2}h2{font-size:19px;margin:0 auto 0 0}p{margin:7px 0;color:#aab5bf}small{font-size:13px;color:#aab5bf}code,em,header span:first-of-type{color:#e5bd73;font-style:normal}code{overflow-wrap:anywhere;font-size:13px}
+button,label,select{background:#30373d;color:#eef2f5;border:0;border-radius:3px;padding:11px 15px;cursor:pointer;font:600 14px "Segoe UI",Arial,sans-serif}button:hover,select:hover{background:#454e55}label{background:#e5bd73;color:#101316}label:hover{background:#f8d591}
+.bar{margin:20px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:19px 0 10px}.stats>div,section,details{background:#1b2025;padding:19px}.stats b{font-size:29px;font-weight:600;display:block;margin-top:3px}section{margin-bottom:10px}select{max-width:100%}#msg{color:#e5bd73;overflow-wrap:anywhere}
+canvas{width:100%;height:280px;display:block}#pick{flex:1;min-width:120px;max-width:350px}.selected{background:#e5bd73;color:#101316}.selected:hover{background:#f4d396}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.table{max-height:300px;overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;font-size:14px;padding:9px 13px;border-bottom:1px solid #30373d}th{position:sticky;top:0;background:#252b31;color:#aab5bf}td:first-child,th:first-child{text-align:left}summary{cursor:pointer}details{margin-top:10px}footer{margin-top:22px;padding-top:14px;border-top:1px solid #30373d}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.stats b{font-size:23px}section,details,.stats>div{padding:12px}canvas{height:245px}header{font-size:11px}}
+#overview{margin-top:16px}#overview small{display:block;margin-top:12px}
+#overview h2,#timeline h2{margin-bottom:12px}
+#compare tr[data-active="true"]{color:#ebc272;background:#2c2a23}
+#compare button{font:inherit;background:transparent;padding:0;color:inherit;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#6b7981}
+#compare button:hover,#compare button:focus{color:#f6d595}
+#timeline ul{padding:0;max-height:290px;overflow:auto;list-style:none;margin:0}
+#timeline li{display:flex;align-items:baseline;gap:14px;padding:8px 0;border-top:1px solid #30373d;overflow-wrap:anywhere}
+#timeline time{color:#e5bd73;font-family:monospace;min-width:76px;text-align:right}
+#timeline li[data-alert="true"]{color:#ffb19b}
+</style></head>
+<body><main>
+<header><i></i><b>NOCTURNE</b><span>1.0.0</span><span>SPT &nbsp; / &nbsp; ЛОКАЛЬНЫЙ ОТЧЁТ</span></header>
+<h1>Разбор рейда</h1>
+<p>Выбери один или несколько файлов из папок Diagnostics. Данные обрабатываются в этом окне, без загрузки на сервер.</p>
+<div class="bar"><label for="open" tabindex="0" id="load">Открыть отчёты</label><input id="open" type="file" accept=".tsv,.txt" multiple hidden><button id="demo">Тестовый пример</button><select id="pick" aria-label="Рейд" hidden></select></div>
+<p id="msg" role="status">Для проверки интерфейса открой тестовый пример.</p>
+<section id="overview" hidden><h2>Сравнение рейдов</h2>
+<div class="table"><table><thead><tr><th>Файл</th><th>Замер</th><th>FPS</th><th>Макс. P99, мс</th><th>&gt;50 мс / мин</th><th>Пик ОЗУ, МиБ</th><th>Δ ОЗУ, МиБ</th><th>Персонажи</th></tr></thead><tbody id="compare"></tbody></table></div>
+<small>Выбери файл в таблице, чтобы открыть его график. Время и FPS рассчитаны по записанным интервалам. P99 указан для худшего интервала. Δ ОЗУ показывает изменение с первого замера до последнего. Сравнивай похожие по длительности рейды на одной карте.</small>
+</section>
+<div id="dash" hidden>
+<div class="stats"><div><small>Средний FPS</small><b id="avg"></b></div><div><small>Кадров дольше 50 мс</small><b id="slow"></b></div><div><small>Пик ОЗУ процесса</small><b id="peak"></b></div><div><small>Пик персонажей</small><b id="actors"></b></div></div>
+<section>
+<div class="bar" style="margin-top:0"><h2 id="metric">Частота кадров</h2><select id="sel" aria-label="Показатель"><option value="2">FPS</option><option value="5">P99 кадра, мс</option><option value="12">ОЗУ процесса, МиБ</option><option value="11">Память .NET, МиБ</option><option value="10">Персонажи</option><option value="9">Лучи Q4</option></select></div>
+<canvas id="chart" width="1024" height="280" aria-label="Динамика показателя за рейд"></canvas>
+<p id="point"></p><small>По горизонтали — время в рейде. Фон выделяет интервалы, в конце которых выходы были перекрыты. Пики по персонажам учитывают игрока. P99 — время, за которое укладывается 99% кадров интервала.</small>
+</section>
+<section><h2>Интервалы</h2><div class="table"><table><thead><tr><th>Время</th><th>FPS</th><th>P99, мс</th><th>&gt;50 мс</th><th>ОЗУ, МиБ</th><th>.NET, МиБ</th><th>Персонажи</th><th>Q4</th><th>Погибло N.O.C.</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</div>
+<section id="timeline" hidden><h2>События N.O.C.</h2><ul id="events"></ul><small>Время от начала операции по игровым часам. События подписаны именем текстового отчёта. Время замеров кадров может отличаться из-за пауз.</small></section>
+<div id="logs"></div>
+<footer><h2>Где лежат файлы</h2>
+<p><code>BepInEx/config/Nocturne/Diagnostics</code> — замеры raid-*.tsv, итог last-raid.txt и ручной снимок client.txt из Insert → PERFORMANCE.</p>
+<p><code>SPT_Runtime/user/mods/Nocturne/Diagnostics/server.txt</code> — состав сборки, торговля и проверка гардероба.</p>
+<small>SHARED означает, что несколько модов обращаются к одному методу. Совпадение само по себе не доказывает конфликт. Рост ОЗУ в одном рейде также не доказывает утечку.</small></footer>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const fields='elapsed_s frames fps p50_ms p95_ms p99_ms max_ms over50 over100 peak_q4_rays peak_actors managed_MiB resident_MiB noc_registered noc_dead cordon'.split(' ');
+let raids=[],r=[],which=2,token=0;
+function parse(raw){
+ const lines=raw.trim().split(/\r?\n/);
+ if(lines.shift()!==fields.join('\t')||!lines.length||lines.length>360)throw Error('format');
+ let prev=-1;
+ return lines.map(line=>{
+  const cells=line.split('\t'),a=cells.map(Number);
+  if(a.length!==16||cells.some(z=>z.trim()==='')||a.some((n,k)=>!Number.isFinite(n)||n>1e10||n<0&&!(k===12&&n===-1))||
+     a[0]<prev||a[1]<=0||a[2]<=0||a[15]>1)throw Error('row');
+  prev=a[0];return a;
+ });
+}
+const t=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+const show=n=>n<0?'—':String(n);
+function paint(index){
+ if(!r.length)return;
+ const cv=$('chart'),w=Math.max(cv.clientWidth,290),h=cv.clientHeight||280,s=Math.min(2,window.devicePixelRatio||1);
+ cv.width=w*s;cv.height=h*s;const c=cv.getContext('2d');c.scale(s,s);
+ let high=Math.max(1,...r.map(a=>a[which])),low=Math.max(0,Math.min(...r.map(a=>a[which]).filter(x=>x>=0))||0);
+ if(!Number.isFinite(low)||low>=high)low=0;
+ low=Math.floor(low*.92);high=Math.ceil(high*1.05);
+ const L=57,R=w-20,B=h-34,T=15, end=Math.max(r.at(-1)[0],1),x=n=>L+n/end*(R-L),y=n=>B-(B-T)*(n-low)/(high-low);
+ c.fillStyle='#372f22';
+ r.forEach((v,i)=>{if(v[15]){let start=x(i?r[i-1][0]:0);c.fillRect(start,T,x(v[0])-start,B-T)}});
+ c.lineWidth=1;c.font='12px Arial';c.textAlign='right';c.fillStyle='#b8c2c9';c.strokeStyle='#394249';
+ for(let i=0;i<=4;i++){const value=low+(high-low)*i/4;let yy=y(value);c.beginPath();c.moveTo(L,yy);c.lineTo(R,yy);c.stroke();c.fillText(String(Math.round(value*10)/10),L-9,yy+4)}
+ c.textAlign='center';const steps=Math.max(1,Math.min(8,Math.floor(w/88),end));
+ for(let i=0;i<=steps;i++){let time=Math.round(i*end/steps);c.fillText(t(time),x(time),B+22)}
+ c.beginPath();c.strokeStyle='#ebc272';c.lineWidth=2;let first=true;
+ for(let a of r){if(a[which]<0){first=true;continue;}c[first?'moveTo':'lineTo'](x(a[0]),y(a[which]));first=false}c.stroke();
+ let a=r[index??r.length-1];c.strokeStyle='#99a4ac';c.lineWidth=1;c.beginPath();c.moveTo(x(a[0]),T);c.lineTo(x(a[0]),B);c.stroke();
+ if(a[which]>=0){c.beginPath();c.fillStyle='#efcf94';c.arc(x(a[0]),y(a[which]),4,0,Math.PI*2);c.fill()}
+ $('point').textContent=t(a[0])+'   /   '+$('sel').selectedOptions[0].textContent+'   '+show(a[which])+'    ·    Персонажей '+a[10]+'    ·    Выходы '+(a[15]?'перекрыты':'без блокировки N.O.C.');
+}
+function metrics(data){
+ const seconds=data.reduce((n,a)=>n+a[1]/a[2],0);
+ const total=k=>data.reduce((n,a)=>n+a[k],0),peak=k=>Math.max(...data.map(x=>x[k]));
+ const first=data[0][12],last=data.at(-1)[12];
+ return {seconds,fps:total(1)/seconds,slow:total(7)*60/seconds,worst:peak(5),actors:peak(10),ram:peak(12),
+         change:data.length<2||first<0||last<0?null:last-first};
+}
+function compare(){
+ const table=$('compare');table.replaceChildren();$('overview').hidden=raids.length<2;
+ if(raids.length<2)return;
+ raids.forEach((file,n)=>{
+  const m=metrics(file.values),tr=document.createElement('tr'),td=document.createElement('td'),link=document.createElement('button');
+  tr.dataset.active=String(n===Number($('pick').value));
+  link.textContent=file.name;link.onclick=()=>{$('pick').value=String(n);select()};
+  td.append(link);tr.append(td);
+  const delta=m.change===null?'—':(m.change>0?'+':'')+m.change;
+  for(const val of [t(Math.round(m.seconds)),m.fps.toFixed(1),m.worst,m.slow.toFixed(1),show(m.ram),delta,m.actors]){
+    const cell=document.createElement('td');cell.textContent=val;tr.append(cell)
+  }
+  table.append(tr)
+ });
+}
+const labels={
+ 'NORMAL':'Обычный рейд','SWEEP':'Зачистка','READY':'Профили готовы','PLANNED':'Запланированный выход',
+ 'ALERT':'Объявление','DISPATCH':'Отряд направлен','JOIN':'Боец на карте','PARTIAL':'Неполная группа',
+ 'CORDON OPEN':'Оставлен выход','REROUTE':'Смена выхода','DENIED':'Закрытый выход','DOWN':'Погибло',
+ 'CORDON LIFTED':'Ограничения сняты','SWEEP ARMED':'Назначено рейдов зачистки',
+ 'NO ELIGIBLE ROUTE':'Нет подходящего выхода','SPAWNER ERROR':'Ошибка появления отряда',
+ 'SAVE PENDING':'Ожидание повторной записи','SAVE RECOVERED':'Прогресс записан','END':'Конец операции'
+};
+function events(name,raw){
+ const part=raw.split('N.O.C. / raid events')[1];if(!part)return;
+ const keys=Object.keys(labels).sort((a,b)=>b.length-a.length);
+ for(const line of part.split(/\r?\n/).slice(0,100)){
+  const match=line.match(/^T\+(\d{1,8}\.\d)s  (.{1,180})$/);if(!match)continue;
+  const message=match[2],key=keys.find(k=>message===k||message.startsWith(k+' '));
+  const li=document.createElement('li'),time=document.createElement('time'),txt=document.createElement('span');
+  li.dataset.alert=String(/PENDING|FAILED|ERROR|PARTIAL/.test(message));time.textContent='+'+match[1]+' с';
+  let text=key?labels[key]+message.slice(key.length):message;
+  if(key==='DISPATCH')text=message.endsWith('cached')?'Отряд направлен по плану':'Позиции отряда подобраны заново';
+  if(message==='END / SAVE FAILED')text='Конец операции · не удалось сохранить прогресс';
+  txt.textContent=text+'   ·   '+name;li.append(time,txt);$('events').append(li);$('timeline').hidden=false
+ }
+}
+function select(){
+ compare();
+ r=raids[Number($('pick').value)||0].values;
+ $('dash').hidden=false;
+ const sum=k=>r.reduce((n,a)=>n+a[k],0), peak=k=>Math.max(...r.map(a=>a[k]));
+ $('avg').textContent=(sum(1)/r.reduce((n,a)=>n+a[1]/a[2],0)).toFixed(1);
+ $('slow').textContent=sum(7);$('peak').textContent=peak(12)<0?'—':peak(12)+' МиБ';$('actors').textContent=peak(10);
+ $('rows').replaceChildren();
+ for(const a of r){let tr=document.createElement('tr');for(const n of [t(a[0]),a[2].toFixed(1),a[5],a[7],show(a[12]),a[11],a[10],a[9],a[14]+'/'+a[13]]){const td=document.createElement('td');td.textContent=n;tr.append(td)}$('rows').append(tr)}
+ $('metric').textContent=$('sel').selectedOptions[0].textContent;which=Number($('sel').value);paint();
+}
+function reset(){
+ $('timeline').hidden=$('overview').hidden=true;$('events').replaceChildren();$('compare').replaceChildren();
+ $('logs').replaceChildren();$('dash').hidden=$('pick').hidden=true;$('pick').replaceChildren();raids=[];r=[];return ++token;
+}
+function list(){
+ if(!raids.length)return;
+ raids.forEach((file,n)=>$('pick').add(new Option(file.name,n)));$('pick').hidden=false;select();
+}
+$('chart').onpointermove=e=>{
+ const b=e.currentTarget.getBoundingClientRect();
+ const sec=(e.clientX-b.left-57)/(b.width-77)*r.at(-1)[0];
+ let i=0;r.forEach((a,k)=>{if(Math.abs(a[0]-sec)<Math.abs(r[i][0]-sec))i=k});paint(i)
+};
+$('load').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('open').click()}};
+$('open').onchange=async e=>{
+ const input=Array.from(e.target.files).slice(0,20);if(!input.length)return;
+ const v=reset();let bad=0;
+ for(const f of input){
+  try{
+   if(f.size>1000000)throw Error();
+   const raw=await f.text();if(v!==token)return;
+   if(/\.tsv$/i.test(f.name))raids.push({name:f.name,values:parse(raw)});
+   else{
+    if(!/^NOCTURNE (?:0\.[89]\.0|1\.0\.0) +\/ +(CLIENT|SERVER) +\//.test(raw))throw Error();
+    let box=document.createElement('details'),head=document.createElement('summary'),pre=document.createElement('pre');
+    head.textContent=f.name+'   ·   '+raw.split(/\r?\n/).filter(s=>/^(WARN|FAILED|DUPLICATE)/.test(s)).length+' предупреждений';
+    events(f.name,raw);pre.textContent=raw;box.open=true;box.append(head,pre);$('logs').append(box)
+   }
+  }catch{bad++}
+ }
+ if(v!==token)return;
+ $('msg').textContent='Рейдов загружено '+raids.length+'    /    Текстовых отчётов '+$('logs').childElementCount+'    /    Пропущено '+bad;
+ list();e.target.value='';
+};
+$('demo').onclick=()=>{
+ reset();
+ const sample=Array.from({length:24},(_,i)=>{
+ const live=i>=10&&i<17,fps=Math.round(78+6*Math.sin(i*.8)-(live?20:0));
+ return [(i+1)*30,30*fps,fps,12,17,live?38:23,70,live?6:1,0,live?679:240,live?24:19,5400+i*4,10700+Math.round(87*Math.sin(i/2)),i>=10?4:0,i<10?0:Math.min(4,Math.floor((i-9)/2)),+live]
+ });
+ raids.push({name:'Демонстрация · 12 минут',values:parse([fields,...sample].map(a=>a.join('\t')).join('\n'))});
+ const other=sample.map((a,i)=>{const b=[...a];b[2]+=i<10?2:6;b[1]=b[2]*30;b[5]-=4;b[7]=Math.max(0,b[7]-1);b[12]-=225;return b});
+ raids.push({name:'Демонстрация · второй рейд',values:other});
+ events('Пример','N.O.C. / raid events\nT+300.0s  ALERT\nT+313.9s  DISPATCH / cached\nT+315.1s  CORDON OPEN / A\nT+421.0s  DOWN 1/4\nT+452.0s  DOWN 2/4\nT+473.5s  DOWN 3/4\nT+505.4s  DOWN 4/4\nT+505.4s  CORDON LIFTED');
+ $('msg').textContent='ДЕМОНСТРАЦИЯ    /    Все значения вымышлены. Для разбора своего рейда открой файлы из игры.';list();
+};
+$('pick').onchange=select;$('sel').onchange=select;window.onresize=()=>paint();
+</script></body></html>
