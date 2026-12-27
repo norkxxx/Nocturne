@@ -13,7 +13,7 @@ Client and server Release builds, zero warnings / errors. Server Core 4.1.0, cli
 4.1.6  8e29bf643ba75530c82bd749d2814f3a45487257d4e9c544754c46e3a12d532d 0 Warning(s) 0 Error(s)
 4.1.7  a444c3d9c701567848f057f423185ba3a721d0f86aa08d47a251970588c05b91 0 Warning(s) 0 Error(s)
 
-NOCTURNE 55 hook registrations. Local gPod 12. 7 shared targets / static IL only, no live plug-ins.
+NOCTURNE 69 hook registrations. Local gPod 12. 7 shared targets / static IL only, no live plug-ins.
 Shared  EFT.UI.ItemUiContext.ShowContextMenu
 Shared  EFT.UI.InventoryScreen.Close
 Shared  EFT.AssetsManager.AssetPoolObject.OnGetFromPool
@@ -21,14 +21,14 @@ Shared  ItemIconCreator.GetItemIcon
 Shared  EFT.Player.OnDead
 Shared  EFT.GameWorld.OnGameStarted
 Shared  EFT.GameWorld.Dispose
-4.1.0 / 55 of 55 unique handler/target mappings
-4.1.1 / 55 of 55 unique handler/target mappings
-4.1.2 / 55 of 55 unique handler/target mappings
-4.1.3 / 55 of 55 unique handler/target mappings
-4.1.4 / 55 of 55 unique handler/target mappings
-4.1.5 / 55 of 55 unique handler/target mappings
-4.1.6 / 55 of 55 unique handler/target mappings
-4.1.7 / 55 of 55 unique handler/target mappings
+4.1.0 / 69 of 69 unique handler/target mappings
+4.1.1 / 69 of 69 unique handler/target mappings
+4.1.2 / 69 of 69 unique handler/target mappings
+4.1.3 / 69 of 69 unique handler/target mappings
+4.1.4 / 69 of 69 unique handler/target mappings
+4.1.5 / 69 of 69 unique handler/target mappings
+4.1.6 / 69 of 69 unique handler/target mappings
+4.1.7 / 69 of 69 unique handler/target mappings
 
 Release assets and installer
 Icons / PNG decoded, 12 distinct tiles and clearance tag, 43 template IDs, Q4, wear variants, 64 sizes, cleanup. Unity boundary simulated.
@@ -77,7 +77,7 @@ Menu, trade, profile and local diagnostics
 All 39 controls, 8 sections, 2 secondary views, RU/EN, hit tests and drafts OK.
 Legacy, malformed and 1-12 raid cycles, pause, re-open, reset, voice fallback OK.
 Runtime with simulated EFT, BepInEx and Unity boundary. Migration, batch, rollback, cursor, input, editor handoff, kit, audio and budget OK.
-950 menu checks passed.
+952 menu checks passed.
 Roster comparison / 30 supplied GUIDs, simulated matched, missing, changed, duplicate and extra records. No third-party mods loaded.
 Official SPT Core 4.1.0.0, synthetic assorts / 84 offers, 70 installed modules, prices, limits, currency, max loyalty, custom prices and serialization OK.
 Synthetic profile with item and suite / original and cleaned copy read with SPT JsonUtil.
@@ -89,7 +89,7 @@ SPT Core 4.1.0.0 / new process: both suites unlocked, no duplicate grants
 22 offline profile checks passed. Test copies only.
 Report HTML / 6 metrics, 2 widths, keyboard-free pointer, demo mode, multiple files, invalid records, text rendering and calculated values OK. Node VM with simulated DOM and raster canvas. Comparison, memory delta, normalized stutters, event timeline, 0.8, 0.9 & 1.0 imports OK.
 
-Regression
+Experimental editor and regression
 714 independent logic checks passed
 six / 1 native + 6 virtual, 7 distinct origins, 6 port effects, 6 launchers
 ten / 1 native + 9 virtual, 10 distinct origins, 9 port effects, 0 launchers
@@ -114,7 +114,12 @@ RGBA atlas 1536x1152. See IconTests for all 12 sprites, wear states and slot lay
 PA 3 tones + 160 ms gap + RU voice, 11.5889 s, 0.4111 s headroom
 Black Clearance 1612x976 RGBA, Sweep PA 13.3167 s, minimum lead 13.7167 s
 
+Native assembly / ItemUiContext.EditWeaponBuild handoff. Both EditBuildScreen.Show overloads present on all eight references, in addition to the 69 static targets.
+251 native editor checks passed. Simulated EFT UI, slots and ammunition.
+Scope slot launcher, nested third-party slots, native filter restoration, ammunition order, magazine priority and mode persistence checked. Visual fit and live use of unusual attachments remain unverified. Separate simulations exercise the optional editor.
+
 Repeat from source with the .NET 10 SDK
+dotnet run -c Release --project NativeTests
 dotnet run -c Release --project IconTests -- Assets
 dotnet run -c Release --project RaidTests
 dotnet run -c Release --project MenuTests
@@ -136,10 +141,10 @@ f30fd2a6fd93251f47b263608557d59467447feb18c76039e12fc457fb1d579e  BepInEx/plugin
 bee78d5f18fe98df6978c9c653411995ffc7c95eb5e5de354e7cdf2f04e865b9  BepInEx/plugins/Nocturne/Assets/noc-pa.wav
 a1955d5ae91ce30b9837d7a1982f79828da9d61cf3d3a228969d77c89891798b  BepInEx/plugins/Nocturne/Assets/noc-sweep.wav
 d987f092914564d72833ebd31ea9245b68361bdc49f7ec5d4c57ad897db1d52d  BepInEx/plugins/Nocturne/Assets/nocturne.geo
-dd9648775c1e5785e587df4d915dcd208e48bf87902a1b47575c40d0963e045d  BepInEx/plugins/Nocturne/Nocturne.dll
-eacfa8dc9ed230ca255fa015d1bc79f60c32351da79f3df52480e365c8c41883  NOCTURNE-RU.md
-c1ead2524d7693284950274fcc2294dd289d9d2a7356e7e2d1df4eb685cd771b  README-EN.md
-cac68ee27db90880b23bdc0d64336b79220f5b511e0dda79e58d9bcfcd8d4433  README-RU.md
+0eb0306811d37ef95c1efae8eaa24b42b7cea289350e34bf96a02e12a1ac0530  BepInEx/plugins/Nocturne/Nocturne.dll
+a28e4c26df5d0aabbde82645fbf00b09ea6d73f41c6ce47b433627213cebc35d  NOCTURNE-RU.md
+484de31711ce47163bca9c2daf999e5df4d0ba891c64060ee42b5eac78ce52ed  README-EN.md
+f6bf420dae89e19980577e7c8dea6a064fd08e07575e63f8fcd8f4966cb3ff68  README-RU.md
 45ee68c2df487839cdfcb8aa5d3b0f1c6f62982238f2170f8507825a71e342ae  SPT_Runtime/user/mods/Nocturne/Nocturne.Server.dll
 30a7e53dbcf0c409f2e3e017e033a230606d8d65def2a2368d20051fb2f887b3  Tools/Nocturne/Nocturne-1.0.0-Report.html
 4c3c3227801c1c5525b8e984e446052bd0bc3d9da23ae42f6a566a349ecb9b38  Tools/Nocturne/Nocturne.Profile.deps.json
@@ -147,5 +152,5 @@ cac68ee27db90880b23bdc0d64336b79220f5b511e0dda79e58d9bcfcd8d4433  README-RU.md
 9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f  Tools/Nocturne/Nocturne.Profile.runtimeconfig.json
 6ac901fa135316bf385a92151ae2fc901f749f9ae3b729dc002bba4e1aabcd52  Tools/Nocturne/check.cmd
 9c7c42d0a5361dc187d1203e1e8bd5c4826fcd380daefd3bec3187c359d6ffc3  Tools/Nocturne/copy.cmd
-21cb34f6d28611e04c5f8cc1907cf4729c9344effda6c50dd834997a550e8042  Tools/Nocturne/runtime.sha256
+3b5dba4c02b170077e86a6e5721d9f6b9809e87cf95a8b85c6bcf884d8d2eb41  Tools/Nocturne/runtime.sha256
 b0161f786bbdd689251924ff4e6a702c4ab827c7ff2bdaee504a007e896bea4e  Tools/Nocturne/verify.cmd

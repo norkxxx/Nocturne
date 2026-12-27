@@ -31,6 +31,8 @@ dotnet run -c Release --project ReceiverTests/ReceiverTests.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Q4 receiver validation failed' }
 dotnet run -c Release --project BenchTests/BenchTests.csproj
 if ($LASTEXITCODE -ne 0) { throw "Twisted Weapmod validation failed" }
+dotnet run -c Release --project NativeTests/NativeTests.csproj
+if ($LASTEXITCODE -ne 0) { throw 'Native workshop validation failed' }
 dotnet run -c Release --project MenuTests/MenuTests.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Menu validation failed' }
 dotnet run -c Release --project IconTests/IconTests.csproj -- Assets

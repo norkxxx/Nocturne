@@ -85,11 +85,15 @@ Lower Q4 with the game’s night-vision control. Glass softens a heat signature,
 
 ## Twisted Weapmod
 
-![A six-launcher build in the Twisted Weapmod workshop preview](docs/workshop.png)
+**Insert → Twisted Weapmod → Apply** enables a second right-click action on weapons you own. Choose **Twisted Weapmod** to open EFT’s own preset editor. The regular **Edit preset** action keeps its normal filters.
 
-Open **Insert → Twisted Weapmod**, enable the workshop and apply. Right-click a weapon you own to start building. The editor reads the installed item catalog and accepts up to 48 virtual parts per build. Every piece needs a valid point of contact.
+Pick a real attachment point on the weapon or a mounted part. The expanded list includes weapon mods from the installed catalog. A launcher can occupy a scope socket. A handguard can come from another weapon family. The editor keeps EFT’s preview, parts list, assembly and purchase flow. You still need the physical parts to assemble the weapon. There are no built-in example builds.
 
-Extra barrels and launchers have separate muzzle positions. A volley consumes one native cartridge. Virtual magazines control the simulated feed. By default, **]** cycles magnification and **T** controls lights. Rebind conflicting keys in the BepInEx configuration. Custom optics, scripts and interfaces from other mods may need adapters.
+**Ammunition follows the loaded magazine.** A live round already in the chamber fires first. After that, the magazine supplies the next cartridge, even if the barrel was designed for another caliber. An empty magazine supplies nothing. The native editor does not generate extra rounds or duplicate shots.
+
+**Experimental workshop** is a separate button under **Insert → Twisted Weapmod**. It supports free placement on contact surfaces, personal blueprints and virtual parts. The separate editor's virtual changes only take effect when you explicitly apply them. Opening the native Twisted editor for the same weapon selects the physical build again. Existing blueprint files stay on disk.
+
+EFT still controls screen availability, locked slots, animations and how many devices can be active. A selectable attachment can require an adapter for its custom behavior. Multiple independent launchers and every third-party script have not been verified in live play. Start with a spare weapon and a backed-up profile. Remove nonstandard combinations before disabling Twisted or uninstalling.
 
 ## Compatibility and support
 
@@ -104,7 +108,7 @@ Back up your profiles first. Restoring a pre-installation backup and removing bo
 
 ## Build from source
 
-Clone this repository or extract the [source archive with Blender scene](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-source-Blender.zip). With the .NET 10 SDK and a local SPT 4.1.x installation, run the following from the source root in PowerShell.
+For the complete development tree, including large binary assets, extract the [source archive with Blender scene](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-source-Blender.zip). If you use a Git clone, copy the Assets directory and NOC-Model.blend from that archive into the clone. With the .NET 10 SDK and a local SPT 4.1.x installation, run the following from the source root in PowerShell.
 
 ```powershell
 ./Build.ps1 -SPT 'D:\SPT'
@@ -114,4 +118,4 @@ The script verifies the pinned reference, builds the client and server, runs the
 
 [Media kit](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Media.zip) · [SHA-256 checksums](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/SHA256SUMS.txt)
 
-*The images and teaser show studio renders of the mod’s models and a workshop preview. They were produced outside a live raid.*
+*The images and teaser show studio renders of the mod’s models and UI previews. They were produced outside a live raid.*

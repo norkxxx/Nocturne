@@ -47,9 +47,15 @@ Lower Q4 with the game's night-vision control. Glass and fabric reduce clarity. 
 
 ## Twisted Weapmod
 
-Enable the workshop in **Insert → TWISTED WEAPMOD**, apply the setting, then right-click a weapon you own. Up to 48 virtual parts can be mounted on supported surfaces. Every part needs a valid attachment. The catalog reads templates registered by the game and installed mods.
+**Insert → Twisted Weapmod → Apply** enables a second right-click action on weapons you own. Choose **Twisted Weapmod** to open EFT’s own preset editor. The regular **Edit preset** action keeps its normal filters.
 
-Additional barrels and launchers have their own muzzle transforms. A volley consumes one native cartridge. Virtual magazines control the simulated feed. Use **]** to cycle magnifications and **T** for lights by default. Change conflicting bindings in the BepInEx configuration. Dedicated third-party scripts, reticles and custom interfaces may need adapters. Export your blueprints before replacing an installation.
+Pick a real attachment point on the weapon or a mounted part. The expanded list includes weapon mods from the installed catalog. A launcher can occupy a scope socket. A handguard can come from another weapon family. The editor keeps EFT’s preview, parts list, assembly and purchase flow. You still need the physical parts to assemble the weapon. There are no built-in example builds.
+
+**Ammunition follows the loaded magazine.** A live round already in the chamber fires first. After that, the magazine supplies the next cartridge, even if the barrel was designed for another caliber. An empty magazine supplies nothing. The native editor does not generate extra rounds or duplicate shots.
+
+**Experimental workshop** is a separate button under **Insert → Twisted Weapmod**. It supports free placement on contact surfaces, personal blueprints and virtual parts. The separate editor's virtual changes only take effect when you explicitly apply them. Opening the native Twisted editor for the same weapon selects the physical build again. Existing blueprint files stay on disk.
+
+EFT still controls screen availability, locked slots, animations and how many devices can be active. A selectable attachment can require an adapter for its custom behavior. Multiple independent launchers and every third-party script have not been verified in live play. Start with a spare weapon and a backed-up profile. Remove nonstandard combinations before disabling Twisted or uninstalling.
 
 ## Troubleshooting
 
