@@ -1,0 +1,9 @@
+/refs/
+/release/
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.blend[0-9]*
+.DS_Store
