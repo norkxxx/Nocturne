@@ -1,0 +1,394 @@
+# Cut and sewn layers beneath the carrier. Perturb the actual rings at each seam.
+load('Weave.py')
+name('jacket')
+cloth([(164,79,80,0,0,.2),(152,135,90,0,-1,.3),(130,176,107,0,-5,.5),(95,197,119,0,-7,.6),(58,193,120,0,-5,.4),(30,176,122,0,-4,1),(15,181,125,0,-2,.4),(-45,174,119,0,-8,.6),(-70,180,118,0,-8,1.1),(-90,174,115,0,-7,.6),(-145,164,108,0,-7,1),(-189,148,108,0,-4,1.7),(-201,152,110,0,-2,1.7),(-216,154,112,0,-4,.8),(-248,159,113,0,0,1.2),(-258,161,116,0,-3,.9),(-273,164,116,0,1,.6),(-302,162,112,0,1,.5),(-331,157,113,0,0,.8),(-350,153,109,0,0,.1)],4,42,.86)
+load('Tailoring.py')
+jacketPattern()
+name('chest')
+# Curved lower side plates and low-profile chest shell. The front V remains visible above the rig.
+hull([(-225,147,121,0,-4),(-196,161,130,0,-4),(-122,171,135,0,-4),(-20,178,134,0,-4),(63,182,130,0,-4),(110,155,113,0,-3),(140,110,103,0,0)],5,36,.78,2)
+for i in [-1,1]:
+ with frame(yaw=0 if i>0 else 180):
+  faced([(103,84,132,11,-3),(79,132,150,26,-18),(13,149,154,32,-14),(-54,145,151,27,2),(-183,133,141,25,14),(-211,118,137,19,16)],0,19,1,1)
+  # Two overlapping angular chevrons. The lower plane remains under the straps.
+  for side in (-1,1):
+   with frame(mirror=side):
+    for k in (1,0):
+     z=173-k*7
+     y=79-36*k
+     profile=[[(0,y+23.50+5.25*k,z-5),(59,y+40,z-10),(88,y+43,z-33)],
+              [(0,y-24,z+1),(60,y+6,z-8),(90,y+20,z-32)],
+              [(0,y-26,z-3),(60,y+3,z-11),(89,y+15,z-36)]]
+     edgegrid(profile,14,1 if k==0 else 0,.72,False)
+     for b in (0,1):cord(profile[b],1.14,6 if k==0 else 1)
+     # Narrow stepped bevel along the strike face and shoulder hinge.
+     bevel=[[tuple(line(v,w,t)+V((0,0,r))) for v,w in zip(profile[0],profile[1])] for t,r in [(0,.25),(.09,1.88),(.85,1.69),(.987,.25)]]
+     edgegrid(bevel,3,3 if not k else 0,.26,False)
+     cord([row[0] for row in bevel],.72,6)
+     if not k:
+      seam([(0,90,170),(55,109,162),(61,111,160),(69,113,151)],.73,3)
+      seam([(0,119,155),(52,123,150),(58,120,147),(72,108,144)],1.26,1)
+      with frame(53,99,166,yaw=13,roll=21):bolt(0,0,0,1.6)
+     else:
+      seam([(1,18,161),(61,45,158),(61,59,157)],1.02,3)
+      seam([(3,20,164),(48,41,159),(61,45,155)],.85,14)
+     cord([row[0] for row in profile],.58,3)
+     if not k:
+      cord(profile[2],.71,3)
+      cord([profile[0][0],profile[1][0]],.5,6)
+      edgegrid([[(0,128,156),(48,128,154),(77,113,143)],[(0,94,164),(48,106,158),(77,110,148)]],9,0,.3)
+      seam([(0,128,157),(49,128,155),(73,115,147)],1.2,3)
+    seam([(16,6,162),(56,21,158),(68,27,154)],.93,2)
+  for side in (-1,1):
+   with frame(mirror=side):
+    slice3([(82,72,148),(88,114,133),(134,99,113),(148,68,110),(113,57,138)],11,1,1)
+    bolt(100,91,142,4)
+    cord([(121,78,134),(149,42,121),(157,-19,101),(159,-106,92),(147,-190,86)],2,2)
+for side in (-1,1):
+ with frame(yaw=90*side):
+  for j in range(3):
+   y=-158+j*41
+   faced([(y+16,86,178,19,-2),(y-18,86,178,19,-2)],5,12,.8,1,False)
+   for x in [-48,0,48]:box(x,y,178-.002*x*x,7,33,5,2,.6)
+# High collar: an open horseshoe with a zip in the notch and two sewn velcro panels.
+for sign in [-1,1]:
+ with frame(mirror=sign):
+  ring=[]
+  for j in range(26):
+   t=j*pi/25
+   q=1-max(0,1-t/.83)**1.42
+   ring.append([((r+4)*S(t)+max(0,1-t/.35)*gap,yy+q*lift+13*(1-C(t)),(r-2)*C(t)+3) for r,yy,lift,gap in [(121,99,4,1),(120,125,9,2),(116,143,25,4),(109,143,64,7)]])
+  edgegrid(ring,12,4,.9,1,lambda p:(-p.x/120,0,-p.z/120))
+  cord([row[3] for row in ring],2.35,5,6)
+  cord([row[2] for row in ring],.84,13,5)
+  cord(ring[0],1.6,2)
+  patch=[]
+  for j in range(10):
+   t=.20+j*.089
+   patch.append([(119*S(t),146+q+min(1,t/.81)*35,119*C(t)+3) for q in (-11,11)])
+  edgegrid(patch,4,5,.62,1,lambda p:(-p.x/120,0,-p.z/120))
+  for k in (0,1):cord([row[k] for row in patch],.6,13,4)
+box(0,136,121,8,33,6,2,1)
+for j in range(9):box(0,126+j*4,124,4,1.7,1,3,.1)
+box(0,141,126,5,11,3,3,.7);box(0,141,128,3,7,1,2,0)
+# Load-bearing yoke and pouches, with the upper plate visible between straps.
+for s in (-1,1):
+ with frame(mirror=s):
+  seam([(6,155,119),(9,164,119),(33,180,114),(78,195,90),(102,204,53),(116,210,6)],2.3,2)
+  seam([(6,150,119),(27,164,116),(69,180,100),(102,191,55),(116,199,13)],1.2,13)
+  seam([(76,120,146),(87,109,144),(95,104,144),(128,80,138)],1.26,3)
+  with frame(51,78,152,yaw=14,roll=21):bolt(0,0,0,3.8)
+for i in (-1,1):
+ with frame(mirror=i):
+
+  # Piped collar and two rows of reinforced binding on the upper edge.
+  for z0,h,c0 in [(0,0,13),(-.8,-5,2),(0,-41,5)]:
+   row=[]
+   for n in range(34):
+    t=n*pi/33
+    rise=(1-max(0,1-t/.83)**1.42)
+    row.append(((114+z0-h*.149)*S(t)+max(0,1-t/.35)*7,142+rise*64+13*(1-C(t))+h,(109+z0-h*.149)*C(t)+3))
+   cord(row,1.31 if h==0 else .93,c0,6)
+  # Panel seam between the collar and its rear flap.
+  seam([(105,162,63),(118,154,18),(114,148,-38),(91,146,-78),(51,148,-108),(0,149,-118)],1.07,5)
+  seam([(110,161,-26),(103,185,-51),(88,203,-69)],1.11,5)
+load('Ease.py')
+name('rig')
+# Open crescent bands, a front support panel, and webbing sewn into the yoke.
+for sign in (-1,1):
+ with frame(mirror=sign):
+  for y,w,rx0,rz0 in [(-66,42,183,161),(-128,62,179,148),(-196,56,169,141)]:
+   rail=[]
+   for j in range(25):
+    a=pi*j/24
+    rail.append([(rx0*sgn(S(a),.8),y+dy,rz0*sgn(C(a),.8)) for dy in (-w*.5,w*.5)])
+   edgegrid(rail,11,5,.9,1,lambda p:(-p.x/rx0,0,-p.z/rz0))
+   for b in (0,-1):cord([q[b] for q in rail],1.1,13,5)
+  with frame(84,-27,156,roll=-15):pillow(0,0,0,51,117,17,5,8,2)
+  with frame(83,-85,-145,yaw=180,roll=5):pillow(0,0,0,44,174,11,5,8,2)
+  with frame(165,-120,71,yaw=62):pillow(0,0,0,86,158,17,5,14,4)
+pillow(0,-29,148,174,83,17,4,13,4)
+pillow(0,-148,131,204,154,15,4,14,3)
+
+for side in (-1,1):
+ with frame(mirror=side):
+  # Foam is sewn to the underside of each strap at the shoulder apex.
+  pad=[]
+  for t in (0.,.09,.21,.34,.49,.59,.78,.9,1.):
+   pad.append([(142+q,155-59*(2*t-1)**2+5*(1-abs(q)/31),112-228*t) for q in (-32,-26,0,26,32)])
+  edgegrid(pad,24,4,0,1,(0,-1,0))
+  path=[(75,-68,158),(97,14,161),(115,79,144),(138,128,114),(142,151,76),(140,160,29),(138,161,-26),(136,152,-72),(125,113,-124),(106,76,-142),(83,-36,-149)]
+  for dx,h,c in [(30,13,2),(25,16,5)]:
+   skin([(x+q*dx,y+r*h*S(rad(i)),z+r*h*C(rad(i))) for (x,y,z),i in zip(path,[0,0,16,35,54,76,99,124,150,165,180]) for q,r in [(-1,-.38),(1,-.38),(1,.42),(-1,.42)]],4,c,1.5,1)
+  for q in [-1,1]:
+   cord([(x+q*21,y+8*S(rad(i)),z+8*C(rad(i))) for (x,y,z),i in zip(path,[0,0,16,35,54,76,99,124,150,165,180])],.86,13)
+  # Rear ladder is tangent to the shoulder strap as it turns towards the pack.
+  for j,(xx,yy,zz,tilt) in enumerate([(137,165,-51,65),(134,158,-70,53),(132,148,-89,48),(129,136,-106,42),(125,121,-123,39),(118,105,-139,30),(112,90,-147,18)]):
+   with frame(xx,yy,zz,yaw=174,roll=14,pitch=-tilt):
+    clothband(0,0,4,43,12,6)
+    box(0,-5,7,42,1.9,1.5,3,.3)
+  for j in range(7):
+   with frame(*[(109,40,167),(114,56,163),(119,72,158),(125,88,150),(130,103,140),(134,117,130),(138,130,116)][j],roll=-17,pitch=16+j*4):
+    clothband(0,0,0,43,11,5)
+    box(0,-5,2,43,1.52,2,3,.32)
+    for t in (-14,-9,9,14):box(t,3.8,2.4,3.1,.83,.94,13,0)
+    for r in (-1,1):box(20*r,0,3,2,13,3,13,.4)
+  with frame(103,19,179,yaw=13,roll=-19,scale=1.15):
+   # Recessed dual-gate chest buckle. Webbing captured between transverse rods.
+   pillow(0,2,2,31,58,8,5,4,2,False)
+   for e in (-1,1):
+    box(0,22*e,6,36,4,6,6,.72)
+    box(0,19*e,8,26,6,6,2,.82)
+    box(0,20*e,11,26,1,1,13,.1)
+    for k in (-1,1):box(k*17,e*17,6,3.8,13,5.3,3,.6)
+    box(0,13*e,8,34,4,5,6,.57)
+    box(e*14,0,7,5,18,6,14,.82)
+   slab([(-17,11),(17,11),(16,7),(12,4),(12,-4),(16,-7),(17,-11),(-17,-11),(-16,-7),(-12,-4),(-12,4),(-16,7)],10,6,3,.77)
+   for e in (-1,1):box(16*e,0,11,2.7,12,4,6,.66)
+   box(0,0,13,19,14,1.05,3,.4)
+   for i in (-1,1):cord([(i*13,-11,13.2),(i*10,-6,13.38),(i*10,5,13.38),(i*14,10,13.2)],.71,6,6)
+   # Split tongue and exposed latch shoulders.
+   for r in (-1,1):
+    box(9*r,0,13.66,1.3,13,1.3,1,0)
+    box(13*r,0,12.41,1.7,8,1.5,2,0)
+    box(0,9*r,13.17,26,1,1,1,0)
+    for k in (-1,1): box(12*r,18*k,10.43,1,6,1,13,0)
+  # Curved secondary stays between the front harness and the waist strap.
+  for u in (0,1):
+   seam([(94+u*12,-6,161),(106+u*12,-29,153),(124+u*12,-58,134),(148+u*12,-83,116),(151+u*12,-109,104)],1.36,13)
+  edgegrid([[(x,y,z),(x+11,y+4,z-3)] for x,y,z in [(94,-6,161),(106,-29,153),(124,-58,134),(148,-83,116),(151,-109,104)]],5,5,.79,1)
+  # Side pockets, zip tracks, layered webbing.
+  with frame(184,-206,108,yaw=46,roll=-5,scale=.904):
+   pillow(0,0,0,93,135,76,4,23,9)
+   for z in [19,26]:
+    arc=rounded(90,134,21,5)
+    cord([(x,y,z) for x,y in arc],1.4,2,6,True)
+   pillow(0,0,37,77,122,26,5,18,4)
+   for j in range(3):
+    clothband(0,-32+30*j,51,69,22,4,4)
+    box(0,-32+30*j,54,4,20,2,2,.3)
+   # Vertical zipper track and a single long stamped pull.
+   # Folded corner reinforcement on the pocket, with short bartacks.
+   for v in (-1,1):
+    cord([(v*25,53,49),(v*31,45,50),(v*33,-39,50),(v*28,-49,48)],1.1,1,6)
+    for yy in (-31,-2,28):
+     for b in (-1,1):box(16*v,yy+b*8,53.42,19.5,.9,1,13,0)
+   with frame(-30,20,54):
+    box(0,-6,0,6,67,4,2,.77)
+    box(0,15,3,8,13,5,3,.72)
+    seam([(-2,17,6),(-4,-9,8),(3,-9,8),(3,17,6)],1.26,6)
+   for j in [-1,1]:
+    box(j*10,66,34,5,7,14,3,.72)
+    cord([(j*10,68,39),(j*12,68,54),(j*17,54,57),(j*15,49,57)],1.35,2)
+  # Curved tightening strap from side plate to rear adjuster.
+  strap=[]
+  for j,(xx,zz) in enumerate([(163,96),(183,79),(202,62),(210,46),(213,20),(214,-12),(211,-36),(203,-55),(175,-76),(160,-83)]):
+   strap.append([(xx,-92+dy+3*C(j*.61),zz) for dy in (-19,-16,16,19)])
+  edgegrid(strap,15,2,.77,1,(-1,0,0))
+  for j in (0,-1):cord([q[j] for q in strap],1.3,5)
+  for j in (1,2):cord([q[j] for q in strap],.7,13)
+  with frame(203,-94,59,yaw=48,roll=90):
+   clothband(0,0,1.1,38,46,8,5)
+   buckle(0,0,4.8,1.12)
+  with frame(199,-122,37,yaw=67,pitch=-6):
+   pillow(0,0,-6,67,61,23,2,10,3.8,False)
+   pillow(0,0,3,44,55,7,5,7,2,False)
+   for x in (-17,17):cord([(x,21,6.65),(x,-22,6.65)],.83,13,5)
+# Radio, push key, channel wheel, strain relief and curled lead.
+with frame(135,104,181,yaw=14,roll=-21,pitch=15,scale=1.219):
+ pillow(0,0,0,47,63,29,2,6,3)
+ pillow(0,1,15,41,52,6,0,4,.98,False)
+ for v in [-1,1]:box(v*19,0,18,2,44,2,3,.35)
+ for i in range(7):
+  box(0,17-i*5.45,18,32,2.88,3,1,.67)
+  box(0,17.92-i*5.45,19.36,30,.53,.45,3,0)
+ for k in (-1,1):
+  for j in (-1,1):disk(16*k,22*j,18,1.46,1.5,3,8,0)
+ box(-26.6,8,0,3,17,9,2,.61)
+ for q in [-1,1]:
+  with frame(q*12,36,0,pitch=-90):disk(0,0,0,6,13,3,10)
+ with frame(13,73,-1,pitch=-90):disk(0,0,0,3.7,76,2,12);disk(0,0,38,3.55,4,3,10)
+ box(-24,10,1,5,21,12,3,1)
+for s in (-1,1):
+ with frame(s*42.1+2.7,-28.3,174,yaw=s*6,roll=-s*1.95,scale=1.075):
+  # Inflated clamshell pockets, a radiused flap front and a return underneath.
+  pillow(0,1.1,4,72.9,68,41,4,14,5,True)
+  pillow(0,14.4,20.2,70,34,10,4,10,3,False)
+  flap=[(-32,25,26),(-25,32,26),(24,32,26),(33,26,26),(32,7,28),(27,3,28),
+        (16,2,29),(-18,1,29),(-28,3,28),(-33,8,27)]
+  leather_patch(flap,8,5,13,6.1)
+  cord([(-30,9,29),(-24,6.5,30.1),(0,5.5,31.0),(24,7,30.1),(30,10,29)],1.26,1,6)
+  pillow(0,-14,24,61,23,5,5,5,1.8,False)
+  for y in (-23,-6):
+   cord([(-28,y,25),(-20,y,26.8),(1,y-.51,27.1),(20,y,26.8),(29,y,25)],.58,13,5)
+  cord([(-32,13,26.8),(-31.5,23,27.3),(-27.6,29.2,27.4),(-21,30.7,27.2),(21,30.7,27.2),(27.6,29.2,27.4),(31.5,23,27.3),(32,13,26.8)],1.15,3,7)
+  cord([(-27,10,29.96),(-16,9,30.47),(0,8.5,31),(16,9.7,30.46),(28,11,29.96)],.76,3,6)
+  for uu in (-1,1):
+   cord([(uu*32,7,27),(uu*33,-1,25),(uu*33,-21,23.4),(uu*29,-27,23.9)],.81,1,6)
+   for kk in range(7):
+    box(uu*(5+3.1*kk),27,28.46,1.94,.96,1.52,13,0)
+  # Recessed narrow buckle with two open rectangular loops and a downturned tab.
+  box(0,-5,30,11.8,40,5,2,1.17)
+  for y in (-16.4,6.2):
+   cord([(-5.4,y-4.1,33.2),(-5.4,y+4.4,33.2),(-4.3,y+5.6,33.2),(4.1,y+5.6,33.2),(5.4,y+4.4,33.2),(5.4,y-4.1,33.2)],1.34,3,7,True)
+  box(0,-5.7,34,8.1,17,3.8,0,1)
+  box(0,-3.3,36,6.9,5.2,1.2,1,.22)
+  box(0,-17.1,34,5.7,9,2.1,2,.4)
+  for u in (-1,1):
+   for j in range(4):box(u*(26-j*.29),11+4.5*j,29.3,1.04,2.8,1.2,13,0)
+   box(21*u,-14,26.7,1.1,15,.8,4,0)
+  for k in (-1,1):box(0,5.22*k-5,35.8,8,.95,1.26,3,0)
+  if s>0:
+   disk(1,-10,36,4.1,4.7,2,12,.24)
+   disk(1,-10,38.2,3,1.43,3,10,.23)
+# Five fanned magazine cells. Curved round the chest in both planes.
+load('ChestRig.py')
+# Spiral handset lead and the retaining loops on the sternum.
+cord([(147,76,184),(137,42,187),(133,-7,185),(128,-19,192),(128,-24,198)]+[(128-69*(i/112)**1.52+3.24*S(i*1.17)*C(i*.023),-26-31.4*S(2.62*i/112)+3.25*S(i*1.17)*S(i*.023),199+12*S(i*.013)+3.81*C(i*1.17)) for i in range(113)]+[(52,-40,214),(46,-39,216)],1.60,2,7)
+with frame(48,-38,214,yaw=83,roll=17):
+ for j in range(3):disk(0,0,3.1*j,4.26-.26*j,2.9,2 if j else 3,9,0)
+for s in [-1,1]:
+ with frame(172*s,-92,115,yaw=40*s,roll=90):
+  clothband(0,0,0,32,82,12,5);buckle(0,0,9,1.01)
+ for t in (0,1):seam([(77*s+3*t,12,177),(99*s+3*t,66,156),(119*s+3*t,115,128),(136*s+3*t,145,98)],.86,13)
+cord([(146,-182,139),(137,-182,151)]+[(136-20*t+2.55*C(t*71),-182-71*t+2.22*S(t*71),155+12*t+2.77*S(t*71)) for t in (j/49 for j in range(50))]+[(108,-260,160)],1.76,2,6)
+name('pack')
+pillow(0,0,-12,225,329,120,5,57,16)
+pillow(0,0,24,216,330,95,4,58,15)
+for z in [36,47,51]:
+ cord([(x,y,z) for x,y in rounded(219,334,57,6)],2.3 if z==47 else 1.4,2 if z!=51 else 13,6,True)
+pillow(0,-5,72,191,298,55,4,46,12)
+for z in [75,80]:
+ cord([(x,y,z) for x,y in rounded(193,293,39,6)],1.8,2,6,True)
+for y in (-79,-39,1,41):
+ clothband(0,y,101,154,29,5,5)
+ for x in (-31,27):
+  box(x,y,104,4,30,3,4,.65)
+  box(x,y,105,.72,28,.78,13,.1)
+  for k in range(-2,3):
+   for r in [-1,1]:box(x+r*1.65,y+5*k,105.55,.97,2.6,.89,1,0,10*r)
+ for side in (-1,1):
+  cord([(x,y+side*12.42,103.75) for x in range(-75,76,15)],.54,13,6)
+  box(side*73,y,104,4,28,2,4,.55)
+  box(side*73,y,105,1.0,23,1.0,13,0)
+# Curved lower gusset and double welt on the front access compartment.
+for y in (-113,-108):
+ cord([(-78,y+9,97),(-65,y+3,99),(-35,y,100),(0,y,101),(35,y,100),(65,y+3,99),(78,y+9,97)],.97,2,6)
+for dx in (-43,36):
+ cord([(dx,59,100),(dx,96,100),(dx,124,99)],.78,13,6)
+for j in (-1,1):
+ cord([(j*51,172,13),(j*49,190,13),(j*40,195,13),(0,195,13)],6,5)
+ for z,y in [(85,141),(53,169)]:
+  with frame(j*9-12,y,z,roll=-4+3*j):
+   box(0,-12,7,9,16,19,3,1)
+   box(0,-30,18,8,35,3,3,1.0)
+   box(0,-32,20,4,21,1.3,14,.5)
+   disk(0,-18,20,2.3,1.7,6,10,.26)
+   disk(0,-18,21,1.35,1.1,14,10,.1)
+   for yy in (-40,-33,-26):box(0,yy,21,3.3,1.2,.9,1,0)
+   cord([(0,-8,15),(j*5,-17,18),(j*5,-46,17),(0,-51,18),(-j*4,-45,19),(-j*3,-19,18)],1.1,3,5)
+ for y in (-78,65):
+  with frame(j*109,y,42,yaw=j*60):
+   clothband(0,0,0,112,30,9,5)
+   with frame(-22*j,0,8,roll=90):
+    buckle(0,0,0,1.06)
+   for q in (-1,1):box(q*13,0,13,4,33,5,3,.6)
+ for y in (-85,52):
+  with frame(j*96,y,-20,yaw=j*89):
+   pillow(0,0,0,90,120,51,5,15,7)
+for j in (-1,1):
+ with frame(mirror=j):
+  seam([(0,134,100),(53,134,100),(75,127,99),(87,108,97),(88,-107,97),(77,-127,98),(54,-139,98),(0,-139,99)],1.18,13)
+  seam([(0,130,100),(52,130,100),(72,124,99),(84,104,98),(84,-107,98),(75,-125,98),(54,-136,98),(0,-136,99)],.84,2)
+  seam([(0,141,96),(55,141,92),(82,134,88),(95,119,79),(99,82,72),(99,-104,73),(84,-131,72),(65,-144,76),(0,-146,79)],1.4,2)
+  for z in (77,87):
+   for j1 in range(20):
+    y=103-j1*10
+    box(95,y,z,4,3.7,2.6,3,0,9)
+for j in (-1,1):
+ with frame(mirror=j):
+  for y in (46,-76):
+   with frame(134,y,11,yaw=77):clothband(0,0,0,120,31,9)
+   with frame(105,y,-57,yaw=159):clothband(0,0,0,87,31,12)
+   with frame(112,y,79,yaw=30,roll=90):
+    clothband(0,0,0,36,91,9,5);buckle(0,0,4,.93)
+    for k in (-1,1):box(k*16,0,9,3,33,3,6,.45)
+  for y in (-104,75):
+   with frame(97,y,-18,yaw=84):clothband(0,0,30,87,31,9,5)
+  seam([(0,153,95),(53,149,93),(83,137,90),(95,108,89),(96,-99,88),(91,-125,87),(68,-145,86),(0,-151,87)],2.12,1)
+name('waist')
+cloth([(78,149,106,0,-2,.25),(36,158,113,0,-2,.3),(0,164,119,0,-1,.4),
+ (-45,175,124,0,-1,.65),(-73,173,118,0,-2,.72),(-106,146,101,0,-1,.43),
+ (-134,86,75,0,-2,.25),(-155,48,53,0,-2,.12)],4,34,.86)
+waistPattern()
+name('hip')
+band(0,184,63,142,5,2)
+band(0,187,39,146,2,1.1)
+for sign in (-1,1):
+ with frame(86*sign,12,-129,yaw=180-sign*23):
+  clothband(0,20,2,34,89,13,5)
+  buckle(0,9,10,.88)
+  box(0,-14,8,29,25,5,5,.88)
+for s in [-1,1]:
+ with frame(mirror=s):
+  with frame(137,-1,110,yaw=45,roll=90):
+   buckle(0,0,3,1.17)
+  for y in (-17,16):cord([(98,y,136),(141,y,108),(169,y,75),(188,y,19),(185,y,-24)],1.3,5)
+  with frame(121,1,125,yaw=29,roll=90):
+   clothband(0,0,0,38,61,13,5)
+   buckle(0,0,9,1.27)
+   for e in [-1,1]:box(e*19,3,14,5,33,5,3,.8)
+# Narrow inverted trapezoid, with cut-outs to clear both legs.
+# Y-shaped pelvic plate. Raised diagonal stays lock into the edge of the belt.
+g=[(-85,17,139),(-49,13,168),(-30,-18,171),(30,-18,171),(49,13,168),(85,17,139),
+   (81,-26,144),(51,-62,161),(30,-177,159),(10,-205,151),(-10,-205,151),
+   (-30,-177,159),(-51,-62,161),(-81,-26,144)]
+slice3(g,21,0,1.5)
+cord(g,1.23,3,5,True)
+for s in [-1,1]:
+ with frame(mirror=s):
+  g=[[(0,-18,171),(32,-18,171),(55,16,168),(84,19,145)],
+     [(0,-44,178),(41,-44,175),(69,-15,163),(87,-13,149)],
+     [(0,-53,171),(45,-53,167),(66,-29,160),(83,-26,149)]]
+  edgegrid(g,13,1,.85,False)
+  cord(g[1],1.13,3)
+  g=[[(0,-46,177),(36,-46,174),(45,-47,171),(86,-22,146)],
+     [(0,-54,173),(31,-54,171),(43,-53,174),(54,-63,163)],
+     [(0,-167,162),(23,-167,161),(26,-168,163),(31,-169,155)],
+     [(0,-199,152),(9,-195,154),(12,-197,155),(19,-191,149)]]
+  edgegrid(g,14,0,.71,False)
+  for k in (1,2):cord([row[k] for row in g],.84,3)
+  cord([g[1][1],g[2][1],g[3][1]],.59,6)
+  seam([(12,-196,155),(20,-183,161),(26,-151,166)],.61,3)
+  seam([(46,-53,174),(83,-26,150),(86,-9,149)],1.08,1)
+  web=[[(x-8,y,z+5),(x+8,y,z-5)] for x,y,z in [(117,-29,107),(136,-65,99),(145,-87,96),(160,-115,87)]]
+  edgegrid(web,7,5,.85)
+  for k in (0,1):cord([q[k] for q in web],.95,13)
+  with frame(66,-33,159,yaw=26):bolt(0,0,0,3.8)
+# Rear ballistic apron. One broad wrap with a split centre, two independently quilted pads.
+for i in [-1,1]:
+ with frame(mirror=i):
+  def rear(u,y,raiseBy=0):
+   r=min(1.,abs(y+92)/102)
+   trim=28*r**2.3
+   x=7+(153-trim)*u
+   z=-197+51*(x/156)**2+15*r*r-raiseBy
+   return V((x,y+max(0,-y-111)*.45*abs(2*u-1),z))
+  shell=[]
+  for y in (-10,-26,-55,-97,-126,-144,-155,-165,-176):
+   shell.append([rear(u/18,y) for u in range(19)])
+  edgegrid(shell,39,2,0,1,(0,0,1))
+  seam([*shell[0],*[q[-1] for q in shell[1:]],*shell[-1][-2::-1],*[q[0] for q in shell[-2:0:-1]]],2.65,5,True)
+  for n in range(3):
+   y=-39-43*n
+   g=[]
+   for dy,offset in [(18,1),(15,6),(10,7),(-10,7),(-15,6),(-18,1)]:
+    g.append([rear(.041+.914*j/16,y+dy,offset) for j in range(17)])
+   edgegrid(g,5,4,0,1,(0,0,1))
+   cord(g[1],1.12,13,5);cord(g[-2],1.06,5,5)
+   for u in (.34,.69):
+    cord([rear(u,y+j,8) for j in (-15,0,15)],1.26,5,5)
+  with frame(93,20,-158,yaw=152,roll=4):
+   clothband(0,-16,0,35,115,19,5)
+   buckle(0,-6,9,1.05)
+   for j in [-1,1]:box(17*j,-6,15,3.8,29,2.1,3,.54)
