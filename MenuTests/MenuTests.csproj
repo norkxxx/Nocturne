@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NuGetAudit>false</NuGetAudit>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared.cs" />
+    <Compile Include="../Client/DeskModel.cs" />
+    <Compile Include="../Client/SweepFile.cs" />
+    <Compile Include="../Client/DeskRuntime.cs" />
+    <Compile Include="../Client/DeskCanvas.cs" />
+    <Compile Include="../Client/Operation.cs" />
+  </ItemGroup>
+</Project>
