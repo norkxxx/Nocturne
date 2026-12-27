@@ -5,7 +5,7 @@ namespace Nocturne
 {
     internal enum ActionId {
         None, Tab, Toggle, Slide, Less, More, Flip, Apply, Undo, Defaults, Close,
-        Previous, Next, Edit, Catalog, Reset, Alert, Sweep, Stop, Report
+        Previous, Next, Edit, Experiment, Catalog, Reset, Alert, Sweep, Stop, Report
     }
     internal struct Region
     {
@@ -61,7 +61,7 @@ namespace Nocturne
         static readonly string[] Info={
             "Четыре независимых режима для своего персонажа|Four independent options for your character",
             "Параметры комплекта N.O.C.|N.O.C. equipment settings",
-            "Сборки привязаны к экземпляру оружия|Blueprints are linked to individual weapons",
+            "Сборка EFT  /  Любой обвес в существующий слот|EFT build editor  /  Any attachment in an existing socket",
             "Работает с опущенным прибором Q4|Active with the Q4 visor down",
             "Время отсчитывается от начала рейда|Timing starts at raid entry",
             "Сброс не открывает выходы в текущем рейде|Resetting will not reopen exits in the current raid",
@@ -200,12 +200,13 @@ namespace Nocturne
                 Text(362,407,436,47,d.WeaponName,18,Paper,0,true);
                 Text(797,407,89,47,has?(d.WeaponIndex+1)+" / "+d.WeaponCount:"—",15,Soft,2);
                 Button(901,411,43,"›",ActionId.Next,d.WeaponCount>1);
-                Button(959,411,192,L("Открыть редактор|Open editor"),ActionId.Edit,has&&d.Allowed&&d.On(Dial.Workshop)&&d.Changes==0,true);
+                Button(959,411,192,L("Сборка EFT|EFT editor"),ActionId.Edit,has&&d.Allowed&&d.On(Dial.Workshop)&&d.Changes==0,true);
                 Text(X,476,W,30,!d.Allowed?L("В рейде открой инвентарь перед вызовом меню.|In raid, open inventory before opening this menu."):
                     !d.On(Dial.Workshop)?L("Включи Twisted Weapmod и примени настройки.|Enable Twisted Weapmod and apply settings."):
                     d.Changes>0?L("Сначала примени или отмени изменения.|Apply or revert changes first."):
-                    L("Свет и ЛЦУ  /  прицел     |Light and laser  /  sight     ")+d.Buttons,15,Soft);
-                Button(X,547,264,L("Каталог обвесов   /   TSV|Attachment list   /   TSV"),ActionId.Catalog);break;
+                    L("Калибр задают патроны в магазине. Сначала выстрелит патрон из патронника.|Loaded magazines set caliber. Chambered rounds fire first."),15,Soft);
+                Button(X,547,264,L("Каталог обвесов   /   TSV|Attachment list   /   TSV"),ActionId.Catalog);
+                Button(576,547,575,L("Экспериментальная мастерская   /   отдельное окно|Experimental workshop   /   separate window"),ActionId.Experiment,has&&d.Allowed&&d.On(Dial.Workshop)&&d.Changes==0);break;
             case 4:
                 if(d.MapsOpen)Text(X,616,W,26,L("0 мин отключает обычный выход на карте. Зачистка работает отдельно.|0 min disables normal spawns on this map. Cleanup is independent."),14,Soft);break;
             case 5:

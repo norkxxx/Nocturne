@@ -37,6 +37,7 @@ namespace Nocturne
                 case ActionId.Previous:PickWeapon(-1);break;
                 case ActionId.Next:PickWeapon(1);break;
                 case ActionId.Edit:EditFromPanel();break;
+                case ActionId.Experiment:EditFromPanel(true);break;
                 case ActionId.Catalog:
                     ru=desk.Ru;Index();ReportCatalog();desk.Feedback=note;break;
                 case ActionId.Reset:ResetSweep();break;

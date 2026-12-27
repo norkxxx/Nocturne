@@ -239,7 +239,7 @@ namespace Nocturne
             desk.WeaponIndex=n==0?0:(desk.WeaponIndex+by+n)%n;
             desk.WeaponName=n==0?desk.L("Нет оружия|No weapons"):choices[desk.WeaponIndex].Template.ShortNameLocalizationKey.Localized();
         }
-        void EditFromPanel()
+        void EditFromPanel(bool experiment=false)
         {
             if(!desk.Allowed||!twisted.Value||desk.Changes>0||choices.Count==0)return;
             var id=choices[desk.WeaponIndex].Id;
@@ -248,7 +248,7 @@ namespace Nocturne
             if(weapon==null||local&&!local.IsInventoryOpened)return;
             ru=desk.Ru;
             HideDesk();
-            try{Open(weapon);}catch{Close();throw;}
+            try{if(experiment)OpenExperiment(weapon);else Open(weapon);}catch{Close();throw;}
         }
         void Listen(int mode)
         {

@@ -36,7 +36,7 @@ namespace Nocturne
                     {
                         AccessTools.Method(typeof(SimpleContextMenu), "Close").Invoke(menu, null);
                         if (app.Own(__instance, w))
-                            app.Open(w);
+                            app.RequestBuild((ItemUiContext)__instance,w);
                     }
                     catch (Exception e) { app.Close(); app.Logger.LogError(e); }
                 };
@@ -180,8 +180,8 @@ namespace Nocturne
             if(!Known(r)||!adapt&&tpl!=r.source)throw new FormatException(Text("Нет шаблона или нарушено крепление","Missing template or invalid link"));
             r.source=tpl;return r;
         }
-        Rack Load(Weapon w){
-            if(Rack.Key(w.Id)&&File.Exists(Location(w)))try{
+        Rack Load(Weapon w,bool previewSaved=false){
+            if((previewSaved || (experimentalIds.Contains(w.Id) && !nativeIds.Contains(w.Id))) && Rack.Key(w.Id)&&File.Exists(Location(w)))try{
                 Index();return ReadPlan(Location(w),w.StringTemplateId,false);
             }catch(Exception e){Logger.LogWarning("Twisted / "+e.Message);}
             return new Rack{source=w.StringTemplateId};
@@ -196,12 +196,13 @@ namespace Nocturne
                 }
                 if(draft.Empty){if(File.Exists(dest))File.Delete(dest);}
                 else Blueprints.Write(dest,JsonUtility.ToJson(draft,true));
-                var w=editing;InvalidateBench(w.Id);ClearModel();Close();
+                var w=editing;ChooseExperiment(w);InvalidateBench(w.Id);ClearModel();Close();
                 try{w.RaiseRefreshEvent(true,false);}catch(Exception e){Logger.LogDebug(e.Message);}
             }catch(Exception e){note=e.Message;}
         }
-        void Open(Weapon w){
-            Index();draft=Load(w);history=new BenchHistory();
+        void Open(Weapon w)=>RequestBuild(ItemUiContext.Instance,w);
+        void OpenExperiment(Weapon w){
+            Index();draft=Load(w,true);history=new BenchHistory();
             search="";
             note=draft.Empty&&File.Exists(Location(w))?Text("Не все шаблоны доступны. Старая сборка сохранена на диске.","Missing template. Previous build still on disk."):"";category=0;individual=false;tree=scroll=Vector2.zero;
             viewport=new BenchView(710,374);

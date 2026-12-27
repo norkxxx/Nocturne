@@ -195,9 +195,7 @@ namespace Nocturne
             if(KeyButton(new Rect(786,530,280,33),draft.sequence?Text("По очереди","Sequential"):Text("Единый залп","Simultaneous"),true)){
                 history.Store(draft);draft.sequence=!draft.sequence;
             }
-            if(KeyButton(new Rect(x,576,230,35),"6 × GP-25   /   VOG-25"))ReplacePlan(Rack.Six(draft.source));
-            if(KeyButton(new Rect(x+237,576,233,35),"10 ×   /   .50 BMG"))ReplacePlan(Rack.Ten(draft.source));
-            if(KeyButton(new Rect(x+477,576,233,35),"CROSS   /   VSS"))ReplacePlan(Rack.Cross(draft.source));
+            Label(new Rect(x,576,710,35),Text("ЭКСПЕРИМЕНТ  /  Виртуальная сборка. Сохраняется только в Nocturne.","EXPERIMENTAL  /  Virtual build. Saved in Nocturne only."),caption,amber);
             Label(new Rect(x,628,214,31),Text("ЧЕРТЕЖИ","BLUEPRINTS"),caption,amber);
             for(int i=0;i<6;i++)if(KeyButton(new Rect(x+151+i*43,628,39,30),(i+1).ToString(),bookmark==i))bookmark=i;
             try{
@@ -225,7 +223,7 @@ namespace Nocturne
                 if(Event.current.rawType==EventType.MouseUp)editedSlide=false;
                 Fill(new Rect(0,0,1440,844),new Color(.053f,.066f,.078f,.998f));
                 Fill(new Rect(0,0,8,62),amber);
-                Label(new Rect(23,10,700,44),"N.O.C.    /    "+Text("ЕБАНУТЫЕ МОДИФИКАЦИИ","TWISTED WEAPMOD"),title,Color.white);
+                Label(new Rect(23,10,700,44),"N.O.C.    /    "+Text("ЭКСПЕРИМЕНТАЛЬНАЯ МАСТЕРСКАЯ","EXPERIMENTAL WORKSHOP"),title,Color.white);
                 Label(new Rect(789,15,633,37),editing.Template.ShortNameLocalizationKey.Localized()+"     /     1.0.0",caption,mutedInk);
                 Fill(new Rect(10,65,335,769),plate);Fill(new Rect(1077,65,353,769),plate);
                 CatalogPanel();TreePanel();CenterPanel();

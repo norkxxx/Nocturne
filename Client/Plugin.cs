@@ -49,6 +49,7 @@ namespace Nocturne
             Hook(typeof(Player.FirearmController), "InitiateShot", nameof(Round));
             Hook(typeof(Player.FirearmController), "InitiateShot", nameof(Salvo), true);
             BenchHooks();
+            NativeHooks();
             god = Config.Bind("NOCTURNE", "God mode", true, "Неуязвимость персонажа. Вес, питание и выносливость включаются отдельно.");
             wear = Config.Bind("NOCTURNE", "Slow gear wear", true, "Применять установленную долю износа экипировки N.O.C.");
             thermal = Config.Bind("Q4", "Fusion", true, "Подсветка тепла и дальномер при опущенном Q4");
@@ -184,6 +185,7 @@ namespace Nocturne
             RunDesk();
             TrackFrame();
             SyncClothes();
+            CheckHandoff();
             ExpireAtlas();
             try
             {
@@ -267,6 +269,7 @@ namespace Nocturne
                 Destroy(horn.gameObject);
             if (pa)
                 Destroy(pa);
+            ResetBuild();
             FreeBench();
             ClearIcons();
             Gallery.Clear();
