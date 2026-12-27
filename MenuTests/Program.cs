@@ -150,7 +150,9 @@ public partial class Plugin
         Check(!desk.Allowed&&desk.WeaponName=="B"&&desk.WeaponCount==2,"raid selection");
         local.IsInventoryOpened=true;ReadTab();eq.Contents.RemoveAt(1);EditFromPanel();
         Check(editing==null&&desk.WeaponCount==1,"ownership refresh");
-        EditFromPanel();Check(editing?.Id=="A"&&desk==null&&ru,"editor handoff");
+        EditFromPanel();Check(editing?.Id=="A"&&desk==null&&ru&&!testExperimental,"native editor handoff");
+        Close();Frame(KeyCode.T);desk.Page=2;SwitchPage();EditFromPanel(true);
+        Check(editing?.Id=="A" && testExperimental && desk==null,"explicit experimental handoff");
         Close();Frame(KeyCode.T);
         var path=ProgressPath(local.Profile);var op=new Operation(5,6);op.Begin(true);op.Roster.Add("one");
         mission=new Mission{file=path,state=op};SweepFile.Write(path,4,6);

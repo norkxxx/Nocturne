@@ -111,7 +111,9 @@ namespace Nocturne{
         string ProgressPath(Profile profile)=>profile==null?null:Path.Combine(folder,profile.AccountId+".txt");
         Weapon editing;
         bool ru;
-        void Open(Weapon w)=>editing=w;
+        bool testExperimental;
+        void OpenExperiment(Weapon w){testExperimental=true;editing=w;}
+        void Open(Weapon w){testExperimental=false;editing=w;}
         void Close()=>editing=null;
         void ClearPanel(){}
         void InvalidatePanel(){}
