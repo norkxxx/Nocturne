@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <AssemblyName>Nocturne.Audit</AssemblyName>
+    <LocalCore Condition="'$(LocalCore)'==''">$(SPT)/SPT_Runtime</LocalCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Client/FrameStats.cs" />
+    <Compile Include="../Recovery/ProfileCopy.cs" />
+    <ProjectReference Include="../Server/Nocturne.Server.csproj" AdditionalProperties="LocalCore=$(LocalCore)" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="$(LocalCore)/SPTarkov.*.dll;$(LocalCore)/0Harmony.dll;$(LocalCore)/SemanticVersioning.dll;$(LocalCore)/FastCloner.dll;$(LocalCore)/ZLinq.dll;$(LocalCore)/MonoMod*.dll;$(LocalCore)/Mono.Cecil*.dll" />
+  </ItemGroup>
+</Project>
