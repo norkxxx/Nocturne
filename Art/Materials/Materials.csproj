@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="sleeve.relief" LogicalName="sleeve.relief" />
+    <EmbeddedResource Include="thigh.relief" LogicalName="thigh.relief" />
+  </ItemGroup>
+</Project>
