@@ -12,7 +12,8 @@ namespace Nocturne
     {
         const string Quad="5c0558060db834001b735271";
         NightCamera effect;
-        bool previouslyEnabled;
+        bool previouslyEnabled, infrared;
+        Color sensorTint;
         float intensity,noise,scale,maskSize,baseline;
         Color tint;
         Texture mask;
@@ -20,7 +21,8 @@ namespace Nocturne
         internal float Level {get;private set;}=1;
         internal void Enable(NightCamera camera,bool assist=false)
         {
-            if(effect!=camera){
+            if(effect!=camera || infrared!=assist){
+                infrared=assist;
                 Restore(true);
                 effect=camera;
                 previouslyEnabled=camera.enabled;
@@ -32,8 +34,8 @@ namespace Nocturne
                     profile=item as NightVisionTemplate;
                 baseline=profile!=null && profile.Intensity>0?profile.Intensity:2.5f;
                 if(!camera.enabled)camera.enabled=true;
-                camera.Color=assist ? Color.white : profile!=null && profile.Color.g!=0?(Color)profile.Color:new Color(.37f,1f,.54f,1f);
-                camera.Intensity=baseline;
+                camera.Color=sensorTint=assist ? Color.white : profile!=null && profile.Color.g!=0?(Color)profile.Color:new Color(.37f,1f,.54f,1f);
+                camera.Intensity=baseline*(assist?Q4Signal.IrBase:1f);
                 camera.NoiseIntensity=profile==null?0:Mathf.Clamp(profile.NoiseIntensity,0,.03f);
                 if(profile!=null && profile.NoiseScale>0)camera.NoiseScale=profile.NoiseScale;
                 camera.MaskSize=5;
@@ -52,8 +54,9 @@ namespace Nocturne
         {
             if(!Active)return;
             float next=baseline*value;
-            if(Mathf.Abs(next-effect.Intensity)<.005f && value!=1)return;
-            if(effect.Intensity==next){Level=value;return;}
+            // Other camera observers can restore the stock green tint on a mode switch.
+            if(effect.Color==sensorTint && Mathf.Abs(next-effect.Intensity)<.001f){Level=value;return;}
+            effect.Color=sensorTint;
             Level=value;
             effect.Intensity=next;
             effect.ApplySettings();

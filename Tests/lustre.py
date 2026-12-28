@@ -3,10 +3,10 @@ from pathlib import Path
 import numpy as np
 from contour import readfiles, GUIDE, ROOT
 d,o,p=readfiles(GUIDE/'suit.stage')
-maps=[np.fromfile(ROOT/'Assets'/f'noc-{key}.tga',dtype='uint8',offset=18).reshape(2048,2048,4) for key in ('albedo','normal','finish')]
+maps=[np.fromfile(ROOT/'Assets'/f'noc-{key}.tga',dtype='uint8',offset=18).reshape(4096,4096,4) for key in ('albedo','normal','finish')]
 def tile(buf,k):
  y,x=divmod(k,4)
- return buf[y*512:y*512+512,x*512:x*512+512,:]
+ return buf[y*1024:y*1024+1024,x*1024:x*1024+1024,:]
 def get(name,k):
  pts,f,uv=d[name]
  masks=(uv*4).astype(int)@[1,4]
@@ -21,7 +21,7 @@ print('Visor UV continuity and left/right optical surface counts verified.')
 lens,t,uv=get('quad',9)
 for i in [-3,-1,1,3]:
  yaw=i*np.pi/180*7
- mask=abs(lens[:,0]-(27*i+34*np.sin(yaw)))<18
+ mask=abs(lens[:,0]-(27*i+np.sign(i)*18.8+34*np.sin(yaw)))<18
  assert np.sum(mask)>=353
  q=uv[mask]
  assert np.all(np.ptp(q,axis=0)>.74)
@@ -38,8 +38,8 @@ for label,k in [('sleeve',10),('thigh',11)]:
  idx=(uv-.11)/.78*[n,m-1]
  assert abs(idx-np.rint(idx)).max()<.001
  # Check every sampled pole in the client against the expected texture response.
- u=np.rint((.11+.78*np.arange(n)/n)*512-.5).astype(int)
- v=np.rint((.89-.78*np.arange(m)/(m-1))*512-.5).astype(int)
+ u=np.rint((.11+.78*np.arange(n)/n)*1024-.5).astype(int)
+ v=np.rint((.89-.78*np.arange(m)/(m-1))*1024-.5).astype(int)
  for array,channel in ((maps[0],2),(maps[2],3)):
   values=tile(array,k)[v[:,None],u,channel]
   high=values[field>.55].mean()

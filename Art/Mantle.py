@@ -66,9 +66,14 @@ for j in range(3):
  us=[k/11 for k in range(-66,67)]
  fs=[0,.04,.11,.18,.24,.29,.34,.395,.45,.51,.57,.63,.70,.77,.84,.91,.95,.966,.985,1]
  fs=sorted(fs+[(a+b)/2 for a,b in zip(fs,fs[1:]) if b-a>.04])
+ if middle:
+  us=[k/4 for k in range(-24,25)]
+  fs=[0,.07,.17,.27,.39,.51,.63,.74,.85,.94,.98,1]
  if distant:
   us=[k/2 for k in range(-12,13)]
   fs=[0,.12,.33,.51,.73,.85,.96,1]
+ if horizon:
+  us=list(range(-6,7));fs=[0,.27,.54,.79,1]
  def shell(u,f,v=0):return shellpt(j,u,f,v)
  g=[[shell(u,f, -1.32 if f==1 else -.25 if f==.985 else 0) for f in fs] for u in us]
  def inward(p):return V((-p.x,-max(0,p.y-(60,24,-15)[j])*.61,-p.z)).normalized()
@@ -113,6 +118,9 @@ for j in range(3):
    with frame(*p,yaw=math.degrees(atan2(n.x,n.z)),pitch=-math.degrees(math.asin(n.y))):
     disk(0,0,.4,4.1,1.3,2,12,.2)
     bolt(0,0,1.23,3.03)
+ cap_return(j,shell,inward)
+ if not distant:prismShoulder(j,shell,inward)
+ if not distant and not middle:prismSpacing(j,shell,inward)
 # Painted slash pair on the forward quarter of the crown.
 # Orthogonal projection into the work plane tangent to the pauldron. Inverse mapping by
 # two coordinates keeps both bars parallel even as the ceramic curves under the paint.

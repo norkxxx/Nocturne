@@ -92,6 +92,7 @@ namespace Nocturne
             gain=desired=1;
             if(probe)
             {
+                probe.Detach();
                 probe.enabled=false;
                 UnityEngine.Object.Destroy(probe);
             }
@@ -138,20 +139,21 @@ namespace Nocturne
             int id=serial;
             // Low-rate measurement only. Ignore late replies from a different camera or mode.
             bool isNight=nightEffect;
-            float atGain=isNight?nightChannel.Level:channel.Level;
+
             bool ir=isNight && assisted;
             float measuredAuto=gain;
-            probe.Request(l =>
+            probe.Request(camera,l =>
             {
-                if(serial!=id)return;
+                if(serial!=id || !pending)return;
                 pending=false;
                 // NV intensity is a linear multiplier, unlike the White Hot ramp.
                 // Gain is applied on top of the selected manual exposure. In
                 // IR mode invert the automatic part only. Keep the low light
                 // boost bounded so hot reflectors do not wash out the room.
-                desired=ir ? Q4Signal.InfraredTarget(l,measuredAuto)
-                        : isNight ? (l<0 || !Q4Signal.Valid(l)?1:Mathf.Clamp(.19f*atGain/Mathf.Max(.01f,l),.32f,3.35f))
-                                : Mathf.Clamp(Q4Signal.Target(l,measuredAuto),.42f,1.6f);
+                if(l<0 || !Q4Signal.Valid(l))desired=1;
+                else if(ir)desired=Q4Signal.InfraredTarget(l,measuredAuto);
+                else if(isNight)desired=Mathf.Clamp(.17f*measuredAuto/Mathf.Max(.01f,l),.23f,3.35f);
+                else desired=Q4Signal.HeatTarget(l,measuredAuto,channel.Floor);
                 if(l<0)sampleTime=Time.unscaledTime+1f;
             });
         }
@@ -358,7 +360,7 @@ namespace Nocturne
             nightChannel.Enable(nv,assist);
             if(!nightChannel.Active){Reset();return false;}
             Adjust(adaptive);
-            nightChannel.Gain(Mathf.Clamp(gain*brightness,.15f,4f));
+            nightChannel.Gain(Mathf.Clamp(gain*brightness,assist?.048f:.10f,4f));
             return true;
         }
         public void Scan(GameWorld world,Player self,float range,bool adaptive,int budget,float brightness=1,float sensitivity=1,
@@ -371,8 +373,8 @@ namespace Nocturne
             // The native heat buffer cannot recover the near-IR image.
             // Reuse the single NV pass so geometry, clipping, laser switches
             // and occlusion are exactly those of EFT's night sensor.
-            if(Infrared && showTargets && ScanNight(self,adaptive,.50f*brightness,true) && Assisted){
-                ScanTargets(world,self,range,budget,true);
+            if(Infrared && ScanNight(self,adaptive,Q4Signal.IrBase*brightness,true) && Assisted){
+                ScanTargets(world,self,range,budget,showTargets);
                 return;
             }
             var effect=OnCamera(manager,cam,manager?.ThermalVision);
@@ -394,6 +396,7 @@ namespace Nocturne
                 heat=effect;
             }
             used=0;
+            if(Infrared)Missing("IR sensor unavailable on this camera. WhiteHot has no near-IR.");
             if(heat.InProcessSwitching)heat.FastForwardSwitch();
             if(!channel.Bind(heat,template)){
                 Missing("thermal settings not initialized");

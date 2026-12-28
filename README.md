@@ -4,7 +4,7 @@
 
 **Four operators. One exit.** A standalone mod for SPT 4.1.x by [Nork](https://github.com/norkxxx).
 
-[Download Nocturne 1.0.0 for SPT 4.1.x](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-SPT-4.1.x.zip) · [Release notes](https://github.com/norkxxx/Nocturne/releases/tag/v1.0.0) · [Watch the teaser](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Teaser.mp4) · [Руководство на русском](NOCTURNE-RU.md)
+[Download Nocturne 1.0.0 for SPT 4.1.x](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0-exterior-r3/Nocturne-1.0.0-SPT-4.1.x.zip) · [Release notes](https://github.com/norkxxx/Nocturne/releases/tag/v1.0.0-exterior-r3) · [Watch the teaser](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Teaser.mp4) · [Руководство на русском](NOCTURNE-RU.md)
 
 Three short tones cut through the raid. A voice on the PA orders everyone out. Check your extracts. The N.O.C. team has arrived, and the last open route is close to where they entered.
 
@@ -13,7 +13,7 @@ You can try to slip past them, take a transit, or stay and fight. If you kill al
 > [!IMPORTANT]
 > **Player cheats are off by default.** Solo settings are opt-in. The panel does not pause the raid.
 
-**Forge Solo · 1.0.0.** Close the game and server. Back up any custom audio. Extract `Nocturne-1.0.0-SPT-4.1.x.zip` beside `EscapeFromTarkov.exe`, replacing both DLLs and the full Assets folder together. Keep your map settings and sweep file.
+**Exterior R3 · 1.0.0.** Close the game and server. Back up any custom audio. Extract `Nocturne-1.0.0-SPT-4.1.x.zip` beside `EscapeFromTarkov.exe`, replacing both DLLs and the full Assets folder together. Keep your map settings and sweep file.
 
 **Solo SPT.** Invulnerability, weight override, unlimited stamina, food and water override, uniform bonuses, fabric armor, reduced wear and Twisted start off. Opt in with Insert or F12. The new `[Solo]` section ignores the previous eight switches. Normal gear wear applies with the override off. Salvo guard applies only to NOC squad members.
 
@@ -21,7 +21,7 @@ You can try to slip past them, take a transit, or stay and fight. If you kill al
 
 ![Forge Solo front and rear gear fit](docs/forge-solo.png)
 
-**Geometry.** The 29 close meshes contain 1,375,630 triangles in total. The 18 distant meshes contain 169,892. Look for `NOCTURNE 1.0.0 · forge-solo` and `LOD=18` in solo logs.
+**Weave / Exterior R3.** The optional NOC-Exterior-R3.blend export contains 15 camera and lighting setups sharing one set of LOD0 meshes and packed maps. The four geometry and texture levels are described in [WEAVE-RU.md](WEAVE-RU.md). A complete actor with Q4 uses 2,485,852, 1,242,926, 621,464 or 310,732 triangles depending on distance. The expected load marker is `LOD=4`. The source includes four independent mesh banks, 4096/2048/1024/512 px PBR atlases and per-part cavity data. Open NOC-Weave.blend alongside Assets to compare the four scenes. Open NOC-KAP-02.blend to inspect the four interior N-02 pads as 60 separately selectable mesh objects, including 18 raised cushions and their bindings. Keep the Assets directory next to the file. Run `bash Art/Weave.sh` to recreate the large generated Blender scenes from the GitHub project. The playable release includes the client, server and recovery tool. Real raids and in-game frame rates still need testing.
 
 ### NOC squad protection
 
@@ -61,7 +61,7 @@ Use `noc_status` to see the attempt number, stage and elapsed time. After 30 sec
 
 ### Equipment
 
-New groin and rear guards, shoulder plates, helmet and visor rims, four Q4 optics, harness straps, pouches, pack, clothing, gloves and boots. Confirmed squad members wear the same uniform as the player. Their gear changes to lighter models beyond 32 m and back to full detail at 26 m. Previews and the local character retain full detail.
+New groin and rear guards, shoulder plates, helmet and visor rims, four Q4 optics, harness straps, pouches, pack, clothing, gloves and boots. Confirmed squad members wear the same uniform as the player. Their gear switches at 25 / 60 / 150 m, with reverse thresholds of 130 / 50 / 20 m. Scope magnification reduces the effective distance for actors in the sight. Previews and the local character retain full detail.
 
 ## Console commands
 
@@ -179,7 +179,7 @@ Lower Q4 with **N**. Press **Left Ctrl + N** to switch between the main channel 
 
 The default **F12 → Q4 → Fusion** and **IR fusion** combination uses monochrome night vision, visible target highlights and a rangefinder. It retains beams rendered in the game's night vision channel. Surface temperatures are unavailable in this mode. Turn **IR fusion** off to use native T-7 White Hot thermal imaging. The thermal channel may omit IR beams. Adaptive gain and exposure limits reduce glare.
 
-**Fusion** adds highlights, frames and distance labels for living characters. Turn it off for the thermal image alone. Highlights soften behind glass, blur further behind fabric and disappear behind solid cover. Visibility depends on loaded actors and game colliders. The default range is 1,200 m. Adjust the ray budget under Performance if needed.
+**Fusion** adds highlights, frames and distance labels for living characters. Turning it off leaves the selected channel active. Disable IR fusion separately to select native thermal imaging. Highlights soften behind glass, blur further behind fabric and disappear behind solid cover. Visibility depends on loaded actors and game colliders. The default range is 1,200 m. Adjust the ray budget under Performance if needed.
 
 Check `BepInEx/LogOutput.log` for `NOCTURNE / Q4 IR fusion`, `Q4 WhiteHot` or `Q4 NVG` to identify the active channel.
 

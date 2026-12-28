@@ -81,6 +81,14 @@ namespace UnityEngine
     public class MonoBehaviour:Component{}
     public class Camera:Component
     {
+        public Rendering.CommandBuffer meter;
+        public void AddCommandBuffer(Rendering.CameraEvent e,Rendering.CommandBuffer b){
+            if(meter!=null)throw new Exception("duplicate meter");
+            meter=b;
+        }
+        public void RemoveCommandBuffer(Rendering.CameraEvent e,Rendering.CommandBuffer b){
+            if(meter==b)meter=null;
+        }
         public int cullingMask=-1; public static Camera main;
         public bool isActiveAndEnabled=true;
         public ThermalVision local;
@@ -171,6 +179,11 @@ namespace UnityEngine
     public enum RenderTextureReadWrite{Linear}
     public class RenderTexture:Texture
     {
+        public static int mirrors;
+        public RenderTexture(){}
+        public RenderTexture(int w,int h,int d,RenderTextureFormat f,RenderTextureReadWrite m){width=w;height=h;}
+        public bool Create(){mirrors++;return true;}
+        public void Release(){mirrors--;}
         public Texture source;
         public static int held;
         public static RenderTexture active; public int antiAliasing=1;
@@ -181,6 +194,16 @@ namespace UnityEngine
 }
 namespace UnityEngine.Rendering
 {
+    public enum CameraEvent{AfterImageEffects}
+    public enum BuiltinRenderTextureType{CameraTarget}
+    public sealed class CommandBuffer
+    {
+        public string name;
+        public RenderTexture dest;
+        public void Blit(BuiltinRenderTextureType src,RenderTexture target)=>dest=target;
+        public void SetRenderTarget(BuiltinRenderTextureType target){}
+        public void Release()=>dest=null;
+    }
     public static class AsyncGPUReadback
     {
         public class Read

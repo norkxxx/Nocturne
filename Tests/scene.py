@@ -1,16 +1,17 @@
 import bpy,struct,pathlib
 from array import array
 from mathutils import Vector
+root=pathlib.Path(__file__).resolve().parents[1]
 s=bpy.context.scene
 print('Scene',len(s.objects),[g.name for g in s.collection.children])
 assert sum(o.type=='MESH' and not o.hide_render and not o.name.startswith('Plane') for o in s.objects)==114
-assert len([i for i in bpy.data.images if i.packed_file and i.size[0]==2048])==3
+assert len([i for i in bpy.data.images if i.packed_file and i.size[0]==4096])==3
 for img in bpy.data.images:
  if img.packed_file and img.name=='NOCTURNE.png':
-  assert img.packed_file.data==pathlib.Path('Art/Reference/NOCTURNE.png').read_bytes()
+  assert img.packed_file.data==(root/'Art/Reference/NOCTURNE.png').read_bytes()
  elif img.packed_file:
-  assert img.packed_file.data==pathlib.Path('Assets',img.name).read_bytes()
-with open('Assets/nocturne.geo','rb') as f:
+  assert img.packed_file.data==(root/'Assets'/img.name).read_bytes()
+with open(root/'Assets/nocturne.geo','rb') as f:
  magic,n=struct.unpack('<II',f.read(8))
  assert n==29
  for j in range(n):
@@ -45,6 +46,7 @@ print('Packed Blender check passed. All 29 meshes match client positions and ind
 import bpy
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
+root=pathlib.Path(__file__).resolve().parents[1]
 s=bpy.context.scene
 bg=s.camera.data.background_images
 assert len(bg)==1 and bg[0].image.packed_file and bg[0].alpha==.5 and bg[0].display_depth=='FRONT'

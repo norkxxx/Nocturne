@@ -1,6 +1,6 @@
 """Verify the Q4 Thermal silhouette and eight landmarks against the approved drawing.
 Requires NumPy. The reference stage is the same one used for the studio proof.
-The default snapshot is Forge Solo. Use --drape for the 0.5.0 snapshot.
+The default snapshot is Prism. Use --drape for the 0.5.0 snapshot.
 Pass another .stage file as the first argument to inspect an alternate camera.
 """
 from pathlib import Path
@@ -43,7 +43,11 @@ def pins(d,o,p):
   else:
    mask=(xyz[:,2]>157)&(np.abs(xyz[:,0])<25)
    for y,z in [(117,168),(79,174),(38,167)]:
-    sel=xyz[mask&(abs(xyz[:,1]-y)<8)&(abs(xyz[:,2]-z)<3)]
+    # On the upper V, track only the original metal rail. The TPU backing
+    # and contrasting ID occupy the old bounding rectangle, offset to the right.
+    target=mask&(abs(xyz[:,1]-y)<8)&(abs(xyz[:,2]-z)<3)
+    if y==117:target &= np.isin(mats,(3,6))
+    sel=xyz[target]
     depth=sel[:,2].max()
     q=sel[sel[:,2]>depth-.87]
     out.append(p(m,[(q.min(0)+q.max(0))/2])[0])
@@ -82,7 +86,7 @@ def sketch_edges():
 if __name__=="__main__":
  drape='--drape' in sys.argv
  if drape:sys.argv.remove('--drape')
- version='0.5.0' if drape else 'Forge Solo'
+ version='0.5.0' if drape else 'Prism'
  if '--reference' in sys.argv:
   sys.argv.remove('--reference')
   samples=np.loadtxt(GUIDE/'Samples.csv',delimiter=',',skiprows=1)
@@ -98,7 +102,7 @@ if __name__=="__main__":
  b=outlines(*d)
  c=pins(*d)
  if len(sys.argv)==1:
-  expected=np.vstack((t[:,7:9],m[:,4:6])) if drape else np.loadtxt(GUIDE/'ForgeSolo.csv',delimiter=',')
+  expected=np.vstack((t[:,7:9],m[:,4:6])) if drape else np.loadtxt(GUIDE/'Prism.csv',delimiter=',')
   assert expected.shape==(120,2)
   assert np.max(abs(expected-np.vstack((b,c))))<.0001
   # The snapshot checks reproducibility. Also enforce fit against the original drawing.

@@ -14,16 +14,19 @@ class Texture2D {
  public string name; public FilterMode filterMode; public TextureWrapMode wrapMode; public int anisoLevel;
  public bool linear,uploaded; public byte[] rgba;
  public Texture2D(int x,int y,TextureFormat fmt,bool mip,bool lin){
-   if(x!=2048 || y!=2048 || !mip || fmt!=TextureFormat.RGBA32) throw new Exception();
+   if(x!=4096 || y!=4096 || !mip || fmt!=TextureFormat.RGBA32) throw new Exception();
    linear=lin;
  }
- public void LoadRawTextureData(byte[] data){
-   if(data.Length!=4*2048*2048)throw new Exception("Size");
+ public void SetPixelData<T>(T[] pixels,int level,int start){
+   if(level!=0 || start!=0) throw new Exception();
+   var data=(byte[])(object)pixels;
+   if(data.Length!=4*4096*4096)throw new Exception("Size");
    rgba=data;
  }
  public void Apply(bool regen,bool drop){ uploaded=regen&&drop; }
 }
 class Loader {
+ static Stream Resource(int k,string key)=>throw new Exception();
 """+fn+"""
  static void Main(string[] args) {
     var dir=args[0];
@@ -44,7 +47,7 @@ class Loader {
        buf[i]^=1; File.WriteAllBytes(test,buf);Reject();buf[i]^=1;
     }
     File.WriteAllBytes(test,buf[..^1]); Reject();
-    Console.WriteLine("Client TGA reader: all 50,331,648 RGBA bytes verified and ten malformed maps rejected. Mock texture upload.");
+    Console.WriteLine("Client TGA reader: all 201,326,592 RGBA bytes verified and ten malformed maps rejected. Mock texture upload.");
  }
 }
 """

@@ -41,7 +41,8 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
  n={'sleeve':110,'thigh':108,'jacket':104,'cuff':99,'waist':82,'boot':80,'shin':84}.get(model,72)
  # Sample the original section splines and crease fields at a finer
  # physical spacing. Keep the low-detail garment pattern unchanged.
- if distant:n=30
+ if distant:n=16 if horizon else 30
+ elif middle:n=54
  else:n={'sleeve':144,'thigh':138,'jacket':128,'cuff':132,'waist':116,'boot':98,'shin':116}.get(model,n)
  def ease(x):return x*x*(3-2*x)
  # Cubic interpolation through the section centres. Blend the pinched profiles with a
@@ -55,7 +56,8 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
  sections=[]
  for j in range(len(rows)-1):
   step=1.88 if model in ('sleeve','thigh','cuff','boot') else 3.1 if model!='jacket' else 3.95
-  if distant:step=10
+  if distant:step=21 if horizon else 10
+  elif middle:step=5.6
   else:step*=.86 if model in ("thigh","jacket","boot") else .79
   m=max(1,math.ceil((rows[j][0]-rows[j+1][0])/step))
   for k in range(m):sections.append(section(j,k/m))
@@ -293,7 +295,7 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
     avg=sum(radial(j+d,i)*.34+radial(j,i+int(d*.56))*.16 for d in (-6,6))
     delta=.75*(v0-avg)+.25*v0
     values.append(min(1.,max(-1.,delta/6.7)))
-  if not distant:
+  if not distant and not middle:
    with (art/'Materials'/(model+'.relief')).open('wb') as dat:
     dat.write(struct.pack('<II',n,count))
     dat.write(struct.pack('<%df'%len(values),*values))

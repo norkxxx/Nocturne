@@ -14,19 +14,38 @@ namespace Nocturne
         // the upper tail of the histogram only when the bright area is broad.
         internal static float Meter(int[] bins, int n, float sum)
         {
-            if (n <= 0 || !Valid(sum)) return -1;
+            if (bins==null || bins.Length<2 || n <= 0 || !Valid(sum)) return -1;
             int upper = 0, count = 0;
             for (int i = bins.Length-1; i >= 0; --i)
             {
                 count += bins[i];
                 if (count * 8 >= n) { upper = i; break; }
             }
-            return Unit(Math.Max(sum/n, .52f * upper/(bins.Length-1)));
+            // A flashlight cone covers more pixels than an isolated laser line.
+            // Blend in a soft clipping guard above 2% white to avoid step changes.
+            int clipped=bins[bins.Length-1]+bins[bins.Length-2];
+            float white=Smooth(Unit((clipped/(float)n-.02f)/.095f));
+            float shoulder=.42f*white;
+            return Unit(Math.Max(shoulder,Math.Max(sum/n,.42f*upper/(bins.Length-1))));
+        }
+        internal const float IrBase=.365f;
+        internal static float HeatTarget(float meter,float gain,int floor)
+        {
+            if(!Valid(meter)||!Valid(gain)||meter<0||gain<=0)return 1;
+            // Undo the linear LUT offset before adjusting gain. A selected black
+            // level is not scene luminance and should never drive a dark loop.
+            float black=Math.Max(12,Math.Min(84,floor));
+            float v=Unit((meter*255-black)/(220-black));
+            return Math.Max(.36f,Math.Min(1.7f,Target(v,gain)));
         }
         internal static float InfraredTarget(float meter,float gain)
         {
             if(!Valid(meter)||!Valid(gain)||meter<0||gain<=0)return 1;
-            return Math.Max(.36f,Math.Min(2.15f,.135f*gain/Math.Max(.01f,meter)));
+            const float middle=.105f;
+            float next=middle*gain/Math.Max(.01f,meter);
+            // A small dead band avoids pumping with EFT grain and narrow beams.
+            if(Math.Abs(meter-middle)<.006f)next=gain;
+            return Math.Max(.16f,Math.Min(2.85f,next));
         }
         // Invert the bounded WhiteHot transfer curve at the measured midtone.
         internal static float Target(float meter,float gain)
@@ -39,7 +58,9 @@ namespace Nocturne
         }
         internal static float Adapt(float current, float target, float seconds)
         {
-            float rate = target < current ? 30f : 3.8f;
+            if(!Valid(current) || current<=0)current=1;
+            if(!Valid(target) || target<=0 || !Valid(seconds))return current;
+            float rate = target < current ? 34f : 3.8f;
             return current + (target-current) * (1-(float)Math.Exp(-rate*Math.Min(.25f,Math.Max(0,seconds))));
         }
         internal static int Quota(int remaining, int candidates)

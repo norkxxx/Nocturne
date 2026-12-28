@@ -42,6 +42,7 @@ for i in range(-2,3):
    for y in (37,-24,-36):
     box(15.8*u,y,30.83,1.19,3.8,1.13,13,0,6*u)
   cord([(-21,51.25,28.5),(-15,50.9,30.19),(-3,50.1,30.76),(11,51.17,30.42),(19,51.4,29)],.94,1,6)
+  if not distant:prismCell(i+3)
   # Bottom drainage eyelet, recessed inside a rolled rim.
   disk(0,-44,31,5.24,2.4,3,14,.32)
   disk(0,-44,32.4,3.82,.63,6,12,.14)

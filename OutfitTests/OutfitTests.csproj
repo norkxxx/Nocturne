@@ -7,7 +7,22 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../Assets/nocturne.lod" LogicalName="Nocturne.Far" />
-    <Compile Include="../Shared.cs;../Client/Geometry.cs;../Client/JointNames.cs;../Client/JointMap.cs;../Client/Fit.cs;../Client/Tailor.cs;../Client/Boot.cs;../Client/Optics.cs;../Client/Shell.cs;../Client/Showroom.cs;../Client/PackStand.cs;../Client/PackPanel.cs" />
+    <EmbeddedResource Include="../Assets/Distance/contact0.nca" LogicalName="Nocturne.L0.contact" />
+    <EmbeddedResource Include="../Assets/Distance/contact1.nca" LogicalName="Nocturne.L1.contact" />
+    <EmbeddedResource Include="../Assets/Distance/contact2.nca" LogicalName="Nocturne.L2.contact" />
+    <EmbeddedResource Include="../Assets/Distance/contact3.nca" LogicalName="Nocturne.L3.contact" />
+    <EmbeddedResource Include="../Assets/nocturne.mid" LogicalName="Nocturne.L1.mesh" />
+    <EmbeddedResource Include="../Assets/nocturne.lod" LogicalName="Nocturne.L2.mesh" />
+    <EmbeddedResource Include="../Assets/nocturne.horizon" LogicalName="Nocturne.L3.mesh" />
+    <EmbeddedResource Include="../Assets/Distance/1/noc-albedo.tga" LogicalName="Nocturne.L1.albedo" />
+    <EmbeddedResource Include="../Assets/Distance/1/noc-finish.tga" LogicalName="Nocturne.L1.finish" />
+    <EmbeddedResource Include="../Assets/Distance/1/noc-normal.tga" LogicalName="Nocturne.L1.normal" />
+    <EmbeddedResource Include="../Assets/Distance/2/noc-albedo.tga" LogicalName="Nocturne.L2.albedo" />
+    <EmbeddedResource Include="../Assets/Distance/2/noc-finish.tga" LogicalName="Nocturne.L2.finish" />
+    <EmbeddedResource Include="../Assets/Distance/2/noc-normal.tga" LogicalName="Nocturne.L2.normal" />
+    <EmbeddedResource Include="../Assets/Distance/3/noc-albedo.tga" LogicalName="Nocturne.L3.albedo" />
+    <EmbeddedResource Include="../Assets/Distance/3/noc-finish.tga" LogicalName="Nocturne.L3.finish" />
+    <EmbeddedResource Include="../Assets/Distance/3/noc-normal.tga" LogicalName="Nocturne.L3.normal" />
+    <Compile Include="../Client/Visor.cs;../Shared.cs;../Client/Geometry.cs;../Client/Contact.cs;../Client/JointNames.cs;../Client/JointMap.cs;../Client/Fit.cs;../Client/Tailor.cs;../Client/Boot.cs;../Client/Optics.cs;../Client/Shell.cs;../Client/Showroom.cs;../Client/PackStand.cs;../Client/PackPanel.cs" />
   </ItemGroup>
 </Project>

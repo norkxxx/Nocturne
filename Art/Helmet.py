@@ -9,10 +9,12 @@ def cap(t,f,r=0):
  alpha=s+f*(pi/2-s)
  return ((104+r)*S(p)*C(alpha),5+(126+r)*S(alpha),-5+(125+r+6*max(0,C(p)))*C(p)*C(alpha))
 theta=list(range(-180,180,2))
-if distant:theta=list(range(-180,180,10))
+if middle:theta=list(range(-180,180,5))
+if distant:theta=list(range(-180,180,18 if horizon else 10))
 theta=sorted(set(theta+[-46,46,-59,59]))
-rings=32 if distant else 52
-skin([cap(t,k/rings) for k in range(rings) for t in theta],len(theta),0,0,1)
+rings=24 if middle else 13 if horizon else 32 if distant else 44
+if distant or middle:skin([cap(t,k/rings) for k in range(rings) for t in theta],len(theta),0,0,1)
+else:linerDome()
 hull([(127,27,30,0,-5),(130,14,16,0,-5),(131.4,1,1,0,-5)],0,48,1)
 # The dome is closed above with a shallow ridge that continues down the nape.
 # Recessed sagittal spine. Its short lower return is visible above the collar.
@@ -122,7 +124,7 @@ for side in [-1,1]:
    a,b,c,d=[V(row[max(0,min(i,5))]) for i in (j-1,j,j+1,j+2)]
    return b.lerp(c,u)+.5*u*(1-u)*((1-u)*(2*b-a-c)+u*(2*c-b-d))
   glass=[]
-  samples=10 if distant else 15
+  samples=4 if horizon else 10 if distant or middle else 13
   for it in range(2*samples+1):
    t=it/(2*samples)
    row=[]
@@ -147,7 +149,7 @@ for side in [-1,1]:
   # Machined temple clamp and a thin secondary seal following the glazing.
   for q in (1,-2):
    cord([V(p)+V((.15,0,.37)) for p in glass[q][7:-2]],.38,3,7)
-  for row in (4,16):
+  for row in ((2,7) if horizon else (4,16)):
    v=V(glass[row][-1])
    with frame(*v,yaw=54):
     disk(0,0,.6,2.55,1.9,0,18)
@@ -188,6 +190,7 @@ for side in [-1,1]:
    for e in [lo,hi]:cord([grid(e)[2],grid(e)[3]],.49,3,5)
   for lo,hi in [(.135,.272),(.385,.522),(.635,.772)]:
    edgegrid([[tuple(V(p)+V((.47,0,.95))) for p in cheek(t)[1:3]] for t in (lo,hi)],2,14,.12)
+  if not distant:prismFilter(grid)
   cord([ribs[0],bottom[0]],.5,6)
   # Trim the two chamfers at the top and the far side of the vent block.
   for k in (1,4):
@@ -263,21 +266,36 @@ for s in (-1,1):
    with frame(*pt,yaw=79+v*60+8*S(v*pi),pitch=-39):
     disk(0,0,.1,4.2,1.6,2,20)
     bolt(0,0,1,2.76)
+if not distant:prismShield()
+seal_dome()
+# Maintain the helmet's original pivot (0,40,133) and both hinge stops.
+# The eye inserts are centred at (+/-41.6,6.8). Set the folded bridge
+# height from the deployed optical axis. Keep the rear cups on that axis.
+def q4_axis(i):return i*27+(18.8 if i>0 else -18.8)
+q4_y=6.8-40
 name('quad')
+if not distant:prismBridge()
 # Origin on the mounting surface, +Y towards raised latch.
 plate(0,0,4,32,29,11,0,1.6)
-for y,z in [(0,13),(-25,38)]:
+for y,z in [(0,13),(q4_y+32,38)]:
  with frame(0,y,z,yaw=90):
   disk(0,0,0,7,36,0,16)
   for sign in (-1,1):
    disk(0,0,sign*14,8,5,3,16)
    disk(0,0,sign*18,5,3,2,12)
-with frame(0,-12,26,pitch=43):
- box(0,0,0,24,10,36,0,1.3)
+with frame(0,(q4_y+32)/2,25.5,pitch=2.75):
+ box(0,0,0,24,10,26,0,1.3)
  box(0,4,0,12,4,24,3,.55)
-box(0,-32,45,138,10,25,0,1.7)
+box(0,q4_y+25,45,175.6,10,25,0,1.7)
+with frame(0,q4_y+25,57.5):
+ plate(0,0,.26,32,8.5,2.1,2,.48)
+ flat_stamp('optic',22,6.52,1.52)
+ for s in (-1,1):
+  with frame(s*13.16,0,1):socket(1.31)
+  for t in (58,63,68,73,78,83):
+   box(s*t,1 if t==68 else 0,.21,1.3,4.38 if t==68 else 2.62,.8,7 if t==68 else 3,.15)
 for i in (-3,-1,1,3):
- with frame(i*27,-57,61 if abs(i)==1 else 51,yaw=i*7):
+ with frame(q4_axis(i),q4_y,61 if abs(i)==1 else 51,yaw=i*7):
   box(0,23,0,31,9,35,1,1)
   bolt(-8,24,18,2.2);bolt(8,24,18,2.2)
   for z,r,d,c in [(-19,22,32,0),(-28,23,6,2),(-9,24,9,3),(5,23,21,1),(12,25,13,2),(21,24,5,3),(27,22,9,0),(31,20,3,6),(32,19,2,14)]:
@@ -288,12 +306,13 @@ for i in (-3,-1,1,3):
   for j in range(24):
    u=2*pi*j/24
    box(25*C(u),25*S(u),12,2.6,2.98,12,0,.28,j*15)
+  if not distant:prismLens(i)
   # Separate coated objective under the front locking ring. A single UV
   # island for all four lenses leaves two dedicated tiles for the garments.
   disk(0,0,32.43,17.1,.94,0,32,.16)
   disk(0,0,32.98,15.92,.62,14,32,.12)
   glass=[]
-  opticN=20 if distant else 92
+  opticN=12 if horizon else 20 if distant else 36 if middle else 92
   for r in (16.15,15.35,14.4,13.6,12.7,11,9,7,5,3,1):
    for j in range(opticN):
     a=2*pi*j/opticN

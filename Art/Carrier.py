@@ -4,9 +4,11 @@ name('jacket')
 cloth([(164,79,80,0,0,.2),(152,135,90,0,-1,.3),(130,176,107,0,-5,.5),(95,197,119,0,-7,.6),(58,193,120,0,-5,.4),(30,176,122,0,-4,1),(15,181,125,0,-2,.4),(-45,174,119,0,-8,.6),(-70,180,118,0,-8,1.1),(-90,174,115,0,-7,.6),(-145,164,108,0,-7,1),(-189,148,108,0,-4,1.7),(-201,152,110,0,-2,1.7),(-216,154,112,0,-4,.8),(-248,159,113,0,0,1.2),(-258,161,116,0,-3,.9),(-273,164,116,0,1,.6),(-302,162,112,0,1,.5),(-331,157,113,0,0,.8),(-350,153,109,0,0,.1)],4,42,.86)
 load('Tailoring.py')
 jacketPattern()
+if not distant:prismWeb(pi,-226,.40,86,5,0)
 name('chest')
 # Curved lower side plates and low-profile chest shell. The front V remains visible above the rig.
-hull([(-225,147,121,0,-4),(-196,161,130,0,-4),(-122,171,135,0,-4),(-20,178,134,0,-4),(63,182,130,0,-4),(110,155,113,0,-3),(140,110,103,0,0)],5,36,.78,2)
+if distant:hull([(-225,147,121,0,-4),(-196,161,130,0,-4),(-122,171,135,0,-4),(-20,178,134,0,-4),(63,182,130,0,-4),(110,155,113,0,-3),(140,110,103,0,0)],5,36,.78,2)
+else:innerVest([(-225,147,121,0,-4),(-196,161,130,0,-4),(-122,171,135,0,-4),(-20,178,134,0,-4),(63,182,130,0,-4),(110,155,113,0,-3),(140,110,103,0,0)])
 for i in [-1,1]:
  with frame(yaw=0 if i>0 else 180):
   faced([(103,84,132,11,-3),(79,132,150,26,-18),(13,149,154,32,-14),(-54,145,151,27,2),(-183,133,141,25,14),(-211,118,137,19,16)],0,19,1,1)
@@ -51,6 +53,9 @@ for i in [-1,1]:
      edgegrid(bevel,3,3 if not k else 0,.26,False)
      cord([row[0] for row in bevel],.72,6)
      if not k:
+      if not distant:prismChest(profile)
+      if i>0 and side>0:chest_id(profile)
+      else:witness(profile)
       seam([(0,90,170),(55,109,162),(61,111,160),(69,113,151)],.73,3)
       seam([(0,119,155),(52,123,150),(58,120,147),(72,108,144)],1.26,1)
       with frame(53,99,166,yaw=13,roll=21):bolt(0,0,0,1.6)
@@ -83,6 +88,7 @@ for side in (-1,1):
 # High collar: an open horseshoe with a zip in the notch and two sewn velcro panels.
 for sign in [-1,1]:
  with frame(mirror=sign):
+  if not distant and not middle:neckPads()
   ring=[]
   for j in range(26):
    t=j*pi/25
@@ -125,12 +131,15 @@ for i in (-1,1):
   # Panel seam between the collar and its rear flap.
   seam([(105,162,63),(118,154,18),(114,148,-38),(91,146,-78),(51,148,-108),(0,149,-118)],1.07,5)
   seam([(110,161,-26),(103,185,-51),(88,203,-69)],1.11,5)
+load('KAP.py')
 load('Ease.py')
 name('rig')
+if not distant and not middle:yokeFace()
 # Open crescent bands, a front support panel, and webbing sewn into the yoke.
 for sign in (-1,1):
  with frame(mirror=sign):
   for y,w,rx0,rz0 in [(-66,42,183,161),(-128,62,179,148),(-196,56,169,141)]:
+   if not distant and not middle:interiorBand(y,w,rx0,rz0)
    rail=[]
    for j in range(25):
     a=pi*j/24
@@ -155,6 +164,7 @@ for side in (-1,1):
   def sling(p,u,v):
    x,y,z,i=p
    return (x+u,y+v*S(rad(i)),z+v*C(rad(i)))
+  if not distant and not middle:carrierCushion(path,sling)
   for w,h,r,off,colour,start,end in [(62,12,4,0,2,0,40),(51,6,2,5,5,0,40),(60,20,8,-13,4,8,33)]:
    vertices=[]
    for j in range(start,end+1):
@@ -386,6 +396,7 @@ for x in (-5,5):disk(x,73,109,5.65,11,0,20)
 box(0,73,109,10,11,11,2,1.35)
 for y in (70,73,76):box(0,y,114.4,13,1.24,2,3,.25)
 badge(0,-124,99,1.03)
+pack_cover()
 name('waist')
 cloth([(78,149,106,0,-2,.25),(36,158,113,0,-2,.3),(0,164,119,0,-1,.4),
  (-45,175,124,0,-1,.65),(-73,173,118,0,-2,.72),(-106,146,101,0,-1,.43),
@@ -395,7 +406,7 @@ name('hip')
 # Hollow waist belt. Closed annular section, no disc across the opening.
 for width,radius,height,thickness,c in [(184,142,63,13,5),(187,146,39,5,2)]:
  section=rounded(thickness,height,2,3)
- n=64 if distant else 96
+ n=24 if horizon else 64 if distant else 96
  v=[((width+q-thickness/2)*sgn(C(t*2*pi/n),.84),h,(radius+q-thickness/2)*sgn(S(t*2*pi/n),.84)) for t in range(n) for q,h in section]
  m=len(section)
  mesh(v,[tuple(i%(n*m) for i in face) for face in bridges(m,n+1)],c,0,2)
@@ -441,7 +452,7 @@ def apron(u,t,inset=0,lift=0):
  z=175+7*S(pi*t)-13*t*t-17*u*u*(1-.46*t)+lift
  return V((x,y,z))
 for inset,lift,depth,c in [(0,0,21,5),(6,2,7,2),(12,5,6,0)]:
- nx,ny=(10,16) if distant else (18,32)
+ nx,ny=(6,9) if horizon else (10,16) if distant else (18,32)
  g=[[apron(j/nx,i/ny,inset,lift) for j in range(-nx,nx+1)] for i in range(ny+1)]
  edgegrid(g,depth,c,1.35,1)
  outline=[*g[0],*[r[-1] for r in g[1:]],*g[-1][-2::-1],*[r[0] for r in g[-2:0:-1]]]
@@ -460,6 +471,11 @@ for j in range(3):
  top=frontPanel(lappet,[0,.09,.19,.68,.85,.96,1],lambda v:.701-.095*v**4,
    lambda v:1.75+2.8*S(v*pi),1)
  cord(top[-2],.7,3,8)
+ if not distant:
+  for side in (-1,1):
+   for t in (.24,.65):
+    cord([lappet(side*(.12+.41*u/10),t-.14*u/10,4.63) for u in range(11)],.75,3,6)
+   with frame(*lappet(.55*side,.52,4.41),yaw=side*16):socket(1.83)
 for s in (-1,1):
  lockstitch([apron(.935*s,j/38,6,2.55) for j in range(2,37)],.8,7.2)
  lockstitch([apron(s*u,.07,12,6) for u in (.09,.24,.38,.52)],.73,5)

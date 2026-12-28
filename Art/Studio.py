@@ -17,12 +17,30 @@ nm=nodes.new('ShaderNodeNormalMap')
 separate=nodes.new('ShaderNodeSeparateColor')
 invert=nodes.new('ShaderNodeMath');invert.operation='SUBTRACT';invert.inputs[0].default_value=1
 for source,socket in [(a.outputs['Color'],bs.inputs['Base Color']),(n.outputs['Color'],nm.inputs['Color']),(nm.outputs[0],bs.inputs['Normal']),(g.outputs[0],separate.inputs[0]),(separate.outputs[0],bs.inputs['Metallic']),(g.outputs[1],invert.inputs[1]),(invert.outputs[0],bs.inputs['Roughness'])]:links.new(source,socket)
-# Contact shading for the studio only. The client uses its own lighting and occlusion.
-occ=nodes.new('ShaderNodeAmbientOcclusion');occ.samples=1;occ.inputs['Distance'].default_value=.092
-occ.location=(-987,-725)
-mix=nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=.76;mix.location=(-402,382)
-links.new(a.outputs['Color'],mix.inputs[1]);links.new(occ.outputs[0],mix.inputs[2])
-links.new(mix.outputs[0],bs.inputs['Base Color'])
+sys.path.insert(0,str(art))
+from ContactData import contact_fields,attach_contact
+shade=contact_fields(out,0)
+occ=nodes.new('ShaderNodeAttribute');occ.attribute_name='NOC_Cavity'
+depth=nodes.new('ShaderNodeMath');depth.operation='MULTIPLY_ADD'
+depth.inputs[1].default_value=-.48;depth.inputs[2].default_value=1
+links.new(occ.outputs['Fac'],depth.inputs[0])
+colour=a.outputs['Color']
+for ch,strength in ((depth.outputs[0],1),(separate.outputs[1],.62)):
+ mix=nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=strength
+ links.new(colour,mix.inputs[1]);links.new(ch,mix.inputs[2])
+ colour=mix.outputs[0]
+links.new(colour,bs.inputs['Base Color'])
+sheen=nodes.new('ShaderNodeMath');sheen.operation='MULTIPLY';sheen.inputs[1].default_value=.07
+links.new(separate.outputs[2],sheen.inputs[0]);links.new(sheen.outputs[0],bs.inputs['Sheen Weight'])
+# Keep all nodes accessible in the packed scene.
+for group in range(10):
+ for nd in nodes:
+  nd.location.x=min([0]+[l.to_node.location.x-315 for l in links if l.from_node==nd])
+columns={}
+for nd in nodes:
+ x=nd.location.x
+ nd.location.y=columns.get(x,450)
+ columns[x]=nd.location.y-(475 if nd.type=='TEX_IMAGE' else 340)
 baked={}
 for source in (out/'nocturne.geo',):
  f=source.open('rb')
@@ -45,6 +63,7 @@ for label,(flat,tris) in baked.items():
  m.polygons.foreach_set('use_smooth',array('b',[1])*len(m.polygons))
  m.uv_layers.active.data.foreach_set('uv',array('f',(x for k in tris for x in flat[k][6:8])))
  m.normals_split_custom_set_from_vertices([q[3:6] for q in flat])
+ attach_contact(m,shade[label])
  m.materials.append(mat);data[label]=m
 def objectAt(label,base,angle,pos,scale=(1,1,1),tilt=0,roll=0,pitch=0):
  if label not in data:return None
@@ -210,5 +229,6 @@ elif '--blend' in sys.argv:
  for img in bpy.data.images:
   if img.source=='FILE' and img.filepath:img.pack()
  load('Arrange.py')
+ bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(out.parent/'NOC-Model.blend'),compress=True)
 else:bpy.ops.render.render(write_still=True)

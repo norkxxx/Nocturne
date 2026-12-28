@@ -8,12 +8,54 @@ namespace Nocturne
     {
         Action<float> sample;
         readonly int[] histogram=new int[32];
-        public void Request(Action<float> target)
+        Camera owner;
+        CommandBuffer bridge;
+        RenderTexture mirror;
+        bool unavailable;
+        public void Request(Camera camera,Action<float> target)
         {
+            owner=camera;
             sample=target;
+        }
+
+        // A direct backbuffer has no RenderTexture.active. Copy the camera colour
+        // into a tiny, private target in a stable pass. Never blit into the scene.
+        // Leave the pass installed until the camera or channel is released.
+        bool Attach()
+        {
+            if(!owner || unavailable)return false;
+            try
+            {
+                mirror=new RenderTexture(64,36,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+                if(!mirror.Create())throw new InvalidOperationException("GPU meter surface");
+                bridge=new CommandBuffer{name="NOCTURNE / Q4 luminance"};
+                bridge.Blit(BuiltinRenderTextureType.CameraTarget,mirror);
+                bridge.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                owner.AddCommandBuffer(CameraEvent.AfterImageEffects,bridge);
+                return true;
+            }
+            catch(Exception e)
+            {
+                unavailable=true;
+                Debug.LogWarning("NOCTURNE / Q4 fixed gain: "+e.Message);
+                Detach();
+                return false;
+            }
+        }
+        internal void Detach()
+        {
+            if(bridge!=null)
+            {
+                if(owner)owner.RemoveCommandBuffer(CameraEvent.AfterImageEffects,bridge);
+                bridge.Release();
+                bridge=null;
+            }
+            if(mirror){mirror.Release();UnityEngine.Object.Destroy(mirror);mirror=null;}
+            owner=null;
         }
         void OnDisable()
         {
+            Detach();
             var action=sample;
             sample=null;
             action?.Invoke(-1);
@@ -27,12 +69,17 @@ namespace Nocturne
             if (done==null) return;
             RenderTexture tmp=null;
             var old=RenderTexture.active;
-            // Direct backbuffer or unresolved MSAA: stay at manual brightness.
-            if(!old || old.antiAliasing>1){done(-1);return;}
+            var source=mirror ? mirror : old;
+            if(!source || source.antiAliasing>1)
+            {
+                if(Attach())sample=done; // wait for the next complete render
+                else done(-1);
+                return;
+            }
             try
             {
-                tmp=RenderTexture.GetTemporary(32,18,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
-                Graphics.Blit(old,tmp);
+                tmp=RenderTexture.GetTemporary(64,36,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+                Graphics.Blit(source,tmp);
                 var hold=tmp;
                 AsyncGPUReadback.Request(hold,0,TextureFormat.RGBA32, request =>
                 {

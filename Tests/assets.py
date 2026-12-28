@@ -51,7 +51,7 @@ with (assets/'nocturne.geo').open('rb') as mesh:
     for expected in labels:
         name,n,m=unpack("12sII")
         name=name.rstrip(b'\0').decode()
-        assert name==expected and name not in names and 3<=n<=115000 and m%3==0 and 3<=m<=450000
+        assert name==expected and name not in names and 3<=n<=(305000 if name=="chest" else 115000) and m%3==0 and 3<=m<=(1125000 if name=="chest" else 450000)
         names.add(name)
         counts[name]=n
         pts=[];uv=[]
@@ -60,7 +60,14 @@ with (assets/'nocturne.geo').open('rb') as mesh:
             assert all(math.isfinite(x) for x in xyz)
             assert sum(x*x for x in xyz[:3])<4
             assert .95<sum(x*x for x in xyz[3:6])<1.05
-            assert all(.023 < v%0.25 < .227 for v in xyz[-2:])
+            if name=='chest' and .478<xyz[-1]<.497:
+                assert .0849<=xyz[-2]<=.1651 and .4792<=xyz[-1]<=.4963
+            elif name=='chest' and .25<xyz[-2]<.50 and .25<xyz[-1]<.273:
+                # The only low-V exception in tile 5 is the three thread swatches.
+                assert .018 < 4*xyz[-1]-1 < .080
+                assert min(abs(4*xyz[-2]-1-c) for c in (.176,.500,.824))<.126
+            else:
+                assert all(.023 < v%0.25 < .227 for v in xyz[-2:])
             uv.append(xyz[6:])
             pts.append(xyz[:3])
         if name in ('plaincap','pauldron'):
@@ -96,7 +103,7 @@ print('All 18 local wear markers match exterior mesh surfaces within 0.02 mm')
 print(len(names),"meshes,",vertices,"vertices,",faces,"triangles")
 for key in ('albedo','normal','finish'):
     data=(assets/('noc-'+key+'.tga')).read_bytes()
-    assert len(data)==16777234 and data[:3]==bytes([0,0,2]) and struct.unpack('<HHBB',data[12:18])==(2048,2048,32,8)
+    assert len(data)==67108882 and data[:3]==bytes([0,0,2]) and struct.unpack('<HHBB',data[12:18])==(4096,4096,32,8)
     if key=='normal':
         assert min(data[18::4])>190 and set(data[21::4])=={255}
         assert len(set(data[19::4]))>80 and len(set(data[20::4]))>80
@@ -104,7 +111,7 @@ for key in ('albedo','normal','finish'):
         assert min(data[20::4])==0 and max(data[20::4])>=200 and len(set(data[21::4]))>=95
     else:
         assert len(set(data[20::4]))>100 and set(data[21::4])=={255}
-print('16 material zones, UV projection, tangent determinants, 2048x2048 colour / normals / metallic-smoothness OK')
+print('16 material zones, UV projection, tangent determinants, 4096x4096 colour / normals / metallic-smoothness OK')
 png=(assets/'NOC.png').read_bytes()
 assert png[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>IIBB',png[16:26])==(1536,1152,8,6)
 print("RGBA atlas 1536x1152. See IconTests for all 12 sprites, wear states and slot layout.")

@@ -2,7 +2,9 @@
 // TGA type 2, BGRA, bottom-left, linear normal and surface data, sRGB albedo.
 using static System.Math;
 const int tile = 512, size = 4 * tile;
-string dir = args.Length == 1 ? args[0] : "Assets";
+// Retained for reproducing historical comparisons only. Never replace the 4K kit.
+string dir = Path.Combine(args.Length == 1 ? args[0] : ".", "Legacy2K");
+Console.WriteLine("Legacy 2K study in " + dir + ". For current assets run bash Art/Weave.sh.");
 Directory.CreateDirectory(dir);
 var palette = new (uint ink, int metal, int gloss, string type)[] {
     (0x1e1b1e, 74, 84, "ceramic"), (0x393639, 103, 105, "ceramic"),

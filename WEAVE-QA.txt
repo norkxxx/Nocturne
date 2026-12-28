@@ -1,0 +1,322 @@
+NOCTURNE · Weave / Exterior R3 · Контроль экспорта 28.12.2026
+Измерения относятся к ассетам, материалам и сохранённым сценам Blender. См. WEAVE-RU.md и WEAVE-MESHES.md.
+Выбор LOD воспроизведён в Python по константам исходника. Парсер C# проверяет только синтаксис.
+После экспорта проверены Release-сборки клиента, сервера и утилиты восстановления. Проверено 11 файлов поставки, ошибок нет. Пройдено 320 проверок экипировки и 1269 проверок Q4 с имитацией Unity и EFT. Реальный рейд, FPS и видеопамять не проверялись.
+
+python3 Tests/exterior.py
+LOD0 / 9 non-metallic labels, consistent UV orientation, max shift 0.000 source px, min area 100.00%, min red range 180/255
+LOD1 / 9 non-metallic labels, consistent UV orientation, max shift 0.000 source px, min area 100.00%, min red range 155/255
+LOD2 / 9 non-metallic labels, consistent UV orientation, max shift 0.000 source px, min area 100.00%, min red range 148/255
+LOD3 / 9 non-metallic labels, consistent UV orientation, max shift 0.000 source px, min area 100.00%, min red range 133/255
+
+blender -b --python-exit-code 1 --python Art/PrismStudio.py -- exterior-set 2048 16 ../out/NOC-Exterior-R3.blend --oidn
+01 | NOC - graphite 27
+02 | Full kit 71
+03 | Back 63
+04 | N-01 - visor 18
+05 | Q4 - mounted 27
+06 | N-02 - carrier 16
+07 | N-02 - chest 27
+08 | N-02 - shoulder 27
+09 | N-03 - radio 26
+10 | N-03 - pouches 27
+11 | N-04 - zip 22
+12 | Uniform 56
+13 | Gloves 64
+14 | Knee and thigh 64
+15 | Boot 19
+Info: Saved "NOC-Exterior-R3.blend"
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+blender -b ../out/NOC-Exterior-R3.blend --python-exit-code 1 --python Tests/portfolio.py
+01 | NOC - graphite 15 instances
+02 | Full kit 58 instances
+03 | Back 52 instances
+04 | N-01 - visor 6 instances
+05 | Q4 - mounted 16 instances
+06 | N-02 - carrier 4 instances
+07 | N-02 - chest 15 instances
+08 | N-02 - shoulder 15 instances
+09 | N-03 - radio 15 instances
+10 | N-03 - pouches 15 instances
+11 | N-04 - zip 10 instances
+12 | Uniform 44 instances
+13 | Gloves 52 instances
+14 | Knee and thigh 52 instances
+15 | Boot 6 instances
+15 independent cameras and lighting setups, 25 mesh datablocks shared. Packed LOD0 maps, geometry, UV and contact match export.
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+Read blend: "NOC-Exterior-R3.blend"
+
+Blender quit
+
+blender -b --python-exit-code 1 --python Tests/kap.py
+LOD 0 / jacket vs raised knit faces 14400 / intersecting pairs 0
+Shell to knit, radial depth p05 / median / p95 (mm) [ 9.83 14.19 16.09] rays 9720
+Cloth to knit radial clearance, min / median (mm) [2.56 5.75] minimum exterior stop (mm) 0.961 probes 13172
+LOD0 / jacket vs all KAP solids 188240 / intersecting pairs 0
+Back 6 separate bolsters. No intersections between neighbouring cells.
+Front 6 separate bolsters. No intersections between neighbouring cells.
+Left 3 separate bolsters. No intersections between neighbouring cells.
+Right 3 separate bolsters. No intersections between neighbouring cells.
+4 independent cassettes. No intersections between cassettes.
+LOD 1 / jacket vs raised knit faces 7148 / intersecting pairs 0
+LOD 2 / jacket vs raised knit faces 3547 / intersecting pairs 0
+LOD 3 / jacket vs raised knit faces 1631 / intersecting pairs 0
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+python3 Tests/kap_topology.py
+KAP-02 / LOD0 / 60 groups / 2796 closed components / zero boundary or misoriented edges
+Individual stitches 2546 {'Back': 875, 'Front': 837, 'Right': 417, 'Left': 417}
+
+blender -b --python-exit-code 1 --python Tests/weave_threads.py
+18 independent spacer UVs and 18 attached skirts, perimeter stitches in contact: 1338
+LOD 0 graphite, ecru and amber thread triangles 21984 21408 1104
+LOD 0 all 3 thread swatches isolated, metallic=0, fibre>225, smoothness<95
+LOD 1 graphite, ecru and amber thread triangles 15258 16056 376
+LOD 1 all 3 thread swatches isolated, metallic=0, fibre>225, smoothness<95
+LOD 2 graphite, ecru and amber thread triangles 4412 5352 186
+LOD 2 all 3 thread swatches isolated, metallic=0, fibre>225, smoothness<95
+LOD 3 graphite, ecru and amber thread triangles 2556 2676 48
+LOD 3 all 3 thread swatches isolated, metallic=0, fibre>225, smoothness<95
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+python3 Tests/bias.py
+Visor UV continuity and left/right optical surface counts verified.
+Four Q4 lens crowns, depth 1.93 mm. All four cover the optical tile.
+sleeve relief part 144 x 260, red average trough 24.06 / crest 55.79
+sleeve relief part 144 x 260, smoothness average trough 42.66 / crest 66.79
+thigh relief part 138 x 303, red average trough 21.18 / crest 48.85
+thigh relief part 138 x 303, smoothness average trough 31.00 / crest 55.29
+Shell, hardware and lens finish channels present.
+Pauldron metallic, mean along ridge 170.4, field 39.0
+Pauldron smoothness, mean along ridge 154.7, field 94.6
+Three cap UV grids per shoulder, no degenerate UVs. Opposite arms use the same coating.
+
+blender -b --python-exit-code 1 --python Tests/q4_mount.py
+LOD 0 / visor vs Q4 max vertical offset (mm) 0.0 / lens centers Y [6.8 6.8 6.8 6.8] / free bridge and barrels vs helmet, down and up: 0 pairs
+LOD 1 / visor vs Q4 max vertical offset (mm) 0.00634 / lens centers Y [6.8 6.8 6.8 6.8] / free bridge and barrels vs helmet, down and up: 0 pairs
+LOD 2 / visor vs Q4 max vertical offset (mm) 0.00442 / lens centers Y [6.8 6.8 6.8 6.8] / free bridge and barrels vs helmet, down and up: 0 pairs
+LOD 3 / visor vs Q4 max vertical offset (mm) 0.05029 / lens centers Y [6.8 6.8 6.8 6.8] / free bridge and barrels vs helmet, down and up: 0 pairs
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+blender -b NOC-KAP-02.blend --python-exit-code 1 --python Tests/kap_study.py
+KAP-02 / 4 panels / 60 object groups / 188240 triangles / 3 local 4K atlases OK
+KAP-02 / all 564720 face corners match geometry to 1 micron, exact UVs and cavity bytes.
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+Read blend: "NOC-KAP-02.blend"
+
+Blender quit
+
+C# · tree-sitter
+Parsed 148 C# files, 0 with syntax errors. Static parsing only.
+
+python3 Tests/prism.py
+LOD0 2,189,874 vertices 2,485,852 triangles x58 instances (incl pair parts) | 4096 px x3 maps | bank 1,684,219 v / 1,867,956 t
+LOD1 1,432,467 vertices 1,242,926 triangles x58 instances (incl pair parts) | 2048 px x3 maps | bank 1,087,693 v / 919,498 t
+LOD2 950,206 vertices 621,464 triangles x58 instances (incl pair parts) | 1024 px x3 maps | bank 718,704 v / 459,752 t
+LOD3 636,742 vertices 310,732 triangles x58 instances (incl pair parts) | 512 px x3 maps | bank 476,961 v / 229,876 t
+
+python3 Tests/lod_contract.py
+32 resource bindings verified
+264088 simulated distance decisions match both profiles
+LOD0 / one glove 54,729v / four actors 9,943,408t
+LOD1 / one glove 41,107v / four actors 4,971,704t
+Component silhouette vs L0 in mm, P95 0.10, max 0.35 on pack
+LOD2 / one glove 28,575v / four actors 2,485,856t
+Component silhouette vs L0 in mm, P95 0.36, max 0.77 on rig
+LOD3 / one glove 17,089v / four actors 1,242,928t
+Component silhouette vs L0 in mm, P95 0.61, max 1.20 on greave
+
+python3 Art/ContactBalance.py
+LOD 1 rig mean delta 0.01478 to 0.00015
+LOD 1 tasset mean delta 0.01077 to 0.00014
+LOD 1 middle mean delta 0.01598 to 0.00011
+LOD 1 tip mean delta 0.01232 to 6e-05
+LOD 1 thumbtip mean delta 0.01601 to 3e-05
+LOD 2 rig mean delta 0.04673 to 6e-05
+LOD 2 pack mean delta 0.05475 to 0.00011
+LOD 2 pauldron mean delta 0.01225 to 0.00017
+LOD 2 tasset mean delta 0.02256 to 2e-05
+LOD 2 greave mean delta 0.03284 to 8e-05
+LOD 2 plaincap mean delta 0.01205 to 7e-05
+LOD 2 glove mean delta 0.0141 to 0.00015
+LOD 2 proximal mean delta 0.02781 to 4e-05
+LOD 2 middle mean delta 0.05515 to 0.0
+LOD 2 tip mean delta 0.0623 to 0.00013
+LOD 2 thumbbase mean delta 0.04013 to 3e-05
+LOD 2 thumbmid mean delta 0.04098 to 8e-05
+LOD 2 thumbtip mean delta 0.0569 to 8e-05
+LOD 3 helmet mean delta 0.01619 to 0.00011
+LOD 3 rig mean delta 0.06004 to 9e-05
+LOD 3 pack mean delta 0.08357 to 0.00011
+LOD 3 pauldron mean delta 0.01265 to 0.0003
+LOD 3 brace mean delta 0.02079 to 6e-05
+LOD 3 tasset mean delta 0.10224 to 5e-05
+LOD 3 greave mean delta 0.02067 to 0.00018
+LOD 3 plaincap mean delta 0.01325 to 0.00019
+LOD 3 glove mean delta 0.0434 to 5e-05
+LOD 3 proximal mean delta 0.0372 to 5e-05
+LOD 3 middle mean delta 0.08099 to 8e-05
+LOD 3 tip mean delta 0.09628 to 1e-05
+LOD 3 thumbbase mean delta 0.04646 to 5e-05
+LOD 3 thumbmid mean delta 0.05312 to 1e-05
+LOD 3 thumbtip mean delta 0.08103 to 2e-05
+All four banks, area-weighted absolute cavity error < 0.003. Glass and endpoints preserved.
+
+python3 Tests/weave.py
+LOD 0 / nonzero contact 1549977 of 1650915 / padded faces {'helmet': 2208, 'chest': 16656, 'rig': 3968, 'pauldron': 4464, 'plaincap': 4464}
+Material 4096 / normal vectors bounded, liner cavity std 67.54
+Tri count 2485852 index + vertex bytes (56 B + index width) 114513392
+LOD 1 / nonzero contact 1044725 of 1087693 / padded faces {'helmet': 2024, 'chest': 8148, 'rig': 2798, 'pauldron': 4130, 'plaincap': 4134}
+Worst area-weighted mean occlusion change vs L0 helmet 0.00122
+Material 2048 / normal vectors bounded, liner cavity std 65.37
+Tri count 1242926 index + vertex bytes (56 B + index width) 69409700
+LOD 2 / nonzero contact 688399 of 718704 / padded faces {'helmet': 1436, 'chest': 4114, 'rig': 1659, 'pauldron': 2466, 'plaincap': 2476}
+Worst area-weighted mean occlusion change vs L0 chest 0.00111
+Material 1024 / normal vectors bounded, liner cavity std 60.74
+Tri count 621464 index + vertex bytes (56 B + index width) 43437888
+LOD 3 / nonzero contact 449087 of 476961 / padded faces {'helmet': 806, 'chest': 1894, 'rig': 749, 'pauldron': 1402, 'plaincap': 1404}
+Worst area-weighted mean occlusion change vs L0 pauldron 0.0003
+Material 512 / normal vectors bounded, liner cavity std 51.01
+Tri count 310732 index + vertex bytes (56 B + index width) 28305048
+
+blender -b --python-exit-code 1 --python Tests/surface_distance.py
+LOD1 / 204800 samples / median 0.0083, p95 0.1147, p99 0.1798, max 1.0098 mm (plaincap)
+LOD2 / 204800 samples / median 0.0529, p95 0.3355, p99 0.5303, max 2.6729 mm (pauldron)
+LOD3 / 204800 samples / median 0.1334, p95 0.7491, p99 1.0665, max 5.3462 mm (brace)
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+python3 Tests/assets.py
+Pauldron pair registered. Sole insignia on positive X, same wear anchor on both sides.
+Single animated glove, 16 joints, 54729 vertices. 16-bit indices OK.
+All 18 local wear markers match exterior mesh surfaces within 0.02 mm
+29 meshes, 1684219 vertices, 1867956 triangles
+16 material zones, UV projection, tangent determinants, 4096x4096 colour / normals / metallic-smoothness OK
+RGBA atlas 1536x1152. See IconTests for all 12 sprites, wear states and slot layout.
+PA 3 tones + 160 ms gap + RU voice, 11.5889 s, 0.4111 s headroom
+Black Clearance 1612x976 RGBA, Sweep PA 13.3167 s, minimum lead 13.7167 s
+
+python3 Tests/contour.py
+Helmet per-edge MAE in px, 88 samples. Bias 1.73, Prism 1.90, max 5.20
+Boots per-edge MAE in px, 136 samples. Bias 1.93, Prism 1.92, max 7.09
+Rig eyelets mean Euclidean error in px, 5 samples. Bias 0.06, Prism 0.06, max 0.13
+Sternum mean Euclidean error in px, 3 samples. Bias 0.95, Prism 0.95, max 1.94
+
+python3 Tests/lustre.py
+Visor UV continuity and left/right optical surface counts verified.
+Four Q4 lens crowns, depth 1.93 mm. All four cover the optical tile.
+sleeve relief part 144 x 260, red average trough 24.06 / crest 55.79
+sleeve relief part 144 x 260, smoothness average trough 42.66 / crest 66.79
+thigh relief part 138 x 303, red average trough 21.18 / crest 48.85
+thigh relief part 138 x 303, smoothness average trough 31.00 / crest 55.29
+Shell, hardware and lens finish channels present.
+
+python3 Tests/waistline.py
+suit.stage topmost pant-leg points relative to waist origin (mm): [-11.54 -11.54 -29.89 -29.5 ]
+
+python3 Tests/drape.py
+Carrier to jacket, n = 7560 protrusions: 0 gap min/median/max mm: [ 9.17 24.09 36.38]
+
+blender -b --python-exit-code 1 --python Tests/clearance.py
+jacket 66558 triangles
+chest 1280 triangles
+Carrier band [-210,100] mm. Triangle pair intersections: 0
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+
+Blender quit
+
+blender -b NOC-Model.blend --python-exit-code 1 --python Art/CheckBlend.py
+Blender source / 29 meshes, 1684219 vertex positions and contacts, 1867956 indexed triangles and all 3 packed material maps match the shipped client assets.
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+Read blend: "NOC-Model.blend"
+
+Blender quit
+
+blender -b NOC-Model.blend --python-exit-code 1 --python Tests/scene.py
+Scene 133 ['03   /   Studio', '04   /   Inserts + wear marks', '01   /   Front', '02   /   Back']
+All triangle corner UVs match the game atlas coordinates exactly.
+Packed Blender check passed. All 29 meshes match client positions and indices. Three embedded PBR maps. Q4 is aligned on both helmets. Opposite handedness verified on 20 pairs.
+Front   /   greave   L Front   /   boot   L intersections 0 sampled clearance (mm) 15.435 tested vertices 12567
+Front   /   greave   R Front   /   boot   R intersections 0 sampled clearance (mm) 12.916 tested vertices 12567
+Back   /   greave   R Back   /   boot   R intersections 0 sampled clearance (mm) 13.447 tested vertices 12567
+Back   /   greave   L Back   /   boot   L intersections 0 sampled clearance (mm) 20.196 tested vertices 12567
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+Read blend: "NOC-Model.blend"
+
+Blender quit
+
+blender -b NOC-Weave.blend --python-exit-code 1 --python Tests/study.py
+Studio LOD 0 | 0-25 m 2189874 vertices 2485852 triangles / positions, poses, indices, UV, contact and relative atlas paths OK
+Studio LOD 1 | 25-60 m 1432467 vertices 1242926 triangles / positions, poses, indices, UV, contact and relative atlas paths OK
+Studio LOD 2 | 60-150 m 950206 vertices 621464 triangles / positions, poses, indices, UV, contact and relative atlas paths OK
+Studio LOD 3 | 150 m + 636742 vertices 310732 triangles / positions, poses, indices, UV, contact and relative atlas paths OK
+Blender 4.3.2 (hash 32f5fdce0a0a built 2024-12-17 01:31:14)
+Read blend: "NOC-Weave.blend"
+
+Blender quit
+
+NOCTURNE  /  KAP-02  /  28.12.2026
+
+Сетка КАПов. Статистика пикселей внутреннего участка UV без кромок и бирки.
+Данные взяты из файлов проекта. В каждой ячейке указаны 5-й, 50-й и 95-й процентили.
+Яркость рассчитана в sRGB, металличность, затенение и гладкость в 8 битах.
+Наклон нормали дан в градусах относительно нормали к поверхности до применения карты.
+
+LOD   Атлас    Яркость           Наклон нормали     Затенение G         Гладкость A
+  0   4096     2.0/47.4/82.4      2.9/14.0/37.9      39.0/255.0/255.0   2.0/43.0/76.0
+  1   2048     5.8/48.6/77.1      2.1/11.6/32.9      47.0/254.0/255.0   5.0/43.0/70.0
+  2   1024     7.8/52.3/66.2      1.0/7.3/20.7       51.0/241.0/255.0   8.0/45.0/59.0
+  3    512     16.9/52.4/59.6     0.8/4.3/10.1       61.0/210.0/254.0   11.0/45.0/52.0
+
+Проверены 12 карт. Все в формате BGRA8 без компрессии, ориентация совпадает.
+Канал металличности сетки равен нулю на всех уровнях.
+
+R2 to R3: changed 4K texels per tile. Color / normal / finish
+00 100.00%  95.38% 100.00%
+01 100.00%  95.37% 100.00%
+02  99.96%  68.75% 100.00%
+03 100.00%  91.05% 100.00%
+04   0.00%   0.00%   0.00%
+05  91.88%  61.31%  90.72%
+06  99.91%  91.07% 100.00%
+07 100.00%  91.67% 100.00%
+08 100.00%   0.00%   0.00%
+09 100.00%   0.00%  93.67%
+10 100.00%  97.65%  98.53%
+11 100.00%  97.70%  89.21%
+12 100.00%  97.76% 100.00%
+13 100.00%  97.65%  97.03%
+14 100.00%  27.60%  27.18%
+15 100.00%   3.62% 100.00%
+All modified runtime resources compared with the R2 source archive:
+Assets/Distance/1/noc-albedo.tga
+Assets/Distance/1/noc-finish.tga
+Assets/Distance/1/noc-normal.tga
+Assets/Distance/2/noc-albedo.tga
+Assets/Distance/2/noc-finish.tga
+Assets/Distance/2/noc-normal.tga
+Assets/Distance/3/noc-albedo.tga
+Assets/Distance/3/noc-finish.tga
+Assets/Distance/3/noc-normal.tga
+Assets/Distance/contact0.nca
+Assets/Distance/contact1.nca
+Assets/Distance/contact2.nca
+Assets/Distance/contact3.nca
+Assets/noc-albedo.tga
+Assets/noc-finish.tga
+Assets/noc-normal.tga
+Assets/nocturne.geo
+Assets/nocturne.horizon
+Assets/nocturne.lod
+Assets/nocturne.mid

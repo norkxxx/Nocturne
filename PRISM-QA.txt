@@ -1,0 +1,66 @@
+NOCTURNE · Prism · Рабочий проект · Без компиляции после изменений LOD
+Результаты автономных проверок. См. PRISM-RU.md. Измерения геометрии относятся к данным экспорта.
+Сценарии переключений воспроизведены в Python по константам исходника. Это не выполнение клиентской DLL.
+
+C# · tree-sitter
+Parsed 147 C# files, 0 with syntax errors. Static parsing only.
+
+python3 Tests/prism.py
+LOD0 1,955,341 vertices 2,247,418 triangles x58 instances (incl pair parts) | 2048 px x3 maps | bank 1,457,077 v / 1,636,578 t
+LOD1 372,752 vertices 447,264 triangles x58 instances (incl pair parts) | 1024 px x3 maps | bank 280,402 v / 332,708 t
+LOD2 191,166 vertices 231,336 triangles x58 instances (incl pair parts) | 512 px x3 maps | bank 145,306 v / 175,228 t
+LOD3 65,717 vertices 58,740 triangles x58 instances (incl pair parts) | 256 px x3 maps | bank 50,662 v / 45,038 t
+
+python3 Tests/lod_contract.py
+24 resource bindings verified
+264088 simulated distance decisions match both profiles
+LOD0 / one glove 53,091v / four actors 8,989,672t
+LOD1 / one glove 13,758v / four actors 1,789,056t
+Component silhouette vs L0 in mm, P95 1.27, max 3.58 on rig
+LOD2 / one glove 5,576v / four actors 925,344t
+Component silhouette vs L0 in mm, P95 3.77, max 12.03 on jacket
+LOD3 / one glove 1,453v / four actors 234,960t
+Component silhouette vs L0 in mm, P95 6.37, max 16.16 on glove
+
+python3 Tests/assets.py
+Pauldron pair registered. Sole insignia on positive X, same wear anchor on both sides.
+Single animated glove, 16 joints, 53091 vertices. 16-bit indices OK.
+All 18 local wear markers match exterior mesh surfaces within 0.02 mm
+29 meshes, 1457077 vertices, 1636578 triangles
+16 material zones, UV projection, tangent determinants, 2048x2048 colour / normals / metallic-smoothness OK
+RGBA atlas 1536x1152. See IconTests for all 12 sprites, wear states and slot layout.
+PA 3 tones + 160 ms gap + RU voice, 11.5889 s, 0.4111 s headroom
+Black Clearance 1612x976 RGBA, Sweep PA 13.3167 s, minimum lead 13.7167 s
+
+python3 Tests/contour.py --reference
+Drawing: 224 edge positions reproduced from NOCTURNE.png
+Helmet per-edge MAE in px, 88 samples. Bias 1.73, Prism 1.90, max 5.20
+Boots per-edge MAE in px, 136 samples. Bias 1.93, Prism 1.92, max 7.09
+Rig eyelets mean Euclidean error in px, 5 samples. Bias 0.06, Prism 0.06, max 0.13
+Sternum mean Euclidean error in px, 3 samples. Bias 0.95, Prism 0.95, max 1.94
+
+python3 Tests/waistline.py
+suit.stage topmost pant-leg points relative to waist origin (mm): [-11.54 -11.54 -29.89 -29.5 ]
+
+python3 Tests/drape.py
+Carrier to jacket, n = 7560 protrusions: 0 gap min/median/max mm: [11.14 17.07 30.97]
+
+blender -b --python-exit-code 1 --python Tests/clearance.py
+jacket 66558 triangles
+chest 1280 triangles
+Carrier band [-210,100] mm. Triangle pair intersections: 0
+Blender 4.3.2
+
+Blender quit
+
+blender -b NOC-Model.blend --python-exit-code 1 --python Art/CheckBlend.py
+Blender source / 29 meshes, 1457077 vertex positions, 1636578 indexed triangles and all 3 packed material maps match the shipped client assets.
+Blender 4.3.2
+Read blend: "NOC-Model.blend"
+
+Blender quit
+
+Ранее полученные результаты изолированных тестов до доработки LOD и визора.
+1269 receiver assertions passed. Simulated colliders, GUI and readback. No EFT or Unity runtime.
+738 independent logic checks passed
+Эти результаты не проверяют последующие изменения. Клиент SPT, кооператив, динамику линз, фактическое отображение ИК-лучей, мерцание, FPS и расход видеопамяти не проверяли в игре.

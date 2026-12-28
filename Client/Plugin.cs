@@ -40,10 +40,53 @@ namespace Nocturne
         readonly Fusion fusion = new Fusion();
         bool before;
         float retry, modelRetry, operationRetry;
-        internal static float DistanceSquared(PlayerBody body)
+        ConfigEntry<bool> extendedLod, zoomLod;
+        internal static bool ExtendedLod => app && app.extendedLod?.Value==true;
+        internal static float DistanceSquared(PlayerBody body,out float zoom)
         {
+            zoom=1f;
             if (!Active || !body || body==local.PlayerBody || !SquadBody(body)) return 0;
-            return (body.transform.position-local.Position).sqrMagnitude;
+            var target=body.transform.position;
+            float d=(target-local.Position).sqrMagnitude;
+            if (d<20*20 || app.zoomLod?.Value!=true) return d;
+            zoom=app.ThroughOptic(target);
+            return d;
+        }
+        // Only the local player's live sight influences LOD. Never use an inspection camera.
+        float ThroughOptic(Vector3 target)
+        {
+            try
+            {
+                Camera cam=activeLens;
+                float zoom=cam ? magnification : 1f;
+                bool pip=false;
+                if (!(zoom>1f))
+                {
+                    var pwa=local.ProceduralWeaponAnimation;
+                    if (pwa==null || !pwa.IsAiming) return 1f;
+                    var sight=pwa.CurrentAimingMod;
+                    if (sight==null) return 1f;
+                    zoom=sight.GetCurrentOpticZoom();
+                    var manager=EFT.CameraControl.CameraManager.Instance;
+                    if (manager==null) return 1f;
+                    var scope=manager.OpticCameraManager;
+                    pip=scope!=null && scope.IsAnyOpticCameraRendering && scope.Camera;
+                    cam=pip ? scope.Camera : manager.Camera;
+                }
+                if (!cam || !(zoom>1f) || float.IsInfinity(zoom)) return 1f;
+                zoom=Mathf.Min(zoom,40f);
+                var axis=cam.transform;
+                var delta=target+Vector3.up*.90f-axis.position;
+                float depth=Vector3.Dot(delta,axis.forward);
+                if (!(depth>0)) return 1f;
+                // The PiP camera FOV already contains the optical magnification.
+                float halfHeight=depth*Mathf.Tan(cam.fieldOfView*.5f*Mathf.Deg2Rad)/(pip ? 1f : zoom);
+                float halfWidth=halfHeight*cam.aspect;
+                if (Mathf.Abs(Vector3.Dot(delta,axis.right))>halfWidth+1.15f ||
+                    Mathf.Abs(Vector3.Dot(delta,axis.up))>halfHeight+1.15f) return 1f;
+                return zoom;
+            }
+            catch (Exception) { return 1f; } // Item and scope can disappear during a weapon swap.
         }
         static bool Active => app && app.solo && app.enabled && local && local.IsYourPlayer;
         static bool God => Active && app.god.Value;
@@ -162,11 +205,13 @@ namespace Nocturne
             NativeHooks();
             PickerHooks();
             InitFit();
+            extendedLod = Config.Bind("LOD", "Extended range", false, "Выкл. 25 / 60 / 150 м. Вкл. 30 / 78 / 180 м. / Extend distance thresholds.");
+            zoomLod = Config.Bind("LOD", "Scope zoom", true, "Учитывать кратность прицела для бойцов в его поле зрения. / Use magnification inside the scope view.");
             god = Config.Bind("Solo", "God mode", false, "Неуязвимость персонажа. Вес, питание и выносливость включаются отдельно.");
             wear = Config.Bind("Solo", "Slow gear wear", false, "Применять установленную долю износа экипировки N.O.C.");
             q4PreferAlt = Config.Bind("Q4", "Prefer Alt", false, "Смена режима Q4. Выкл. — левый Ctrl+N, вкл. — левый Alt+N. Занятое сочетание EFT пропускается. / Prefer Left Alt+N over Left Ctrl+N. Skip occupied EFT bindings.");
             thermal = Config.Bind("Q4", "Fusion", true, "Подсветка тепла и дальномер при опущенном Q4");
-            irFusion = Config.Bind("Q4", "IR fusion", true, "При включённом Fusion показывать монохромное ПНВ с ИК-лучами и подсветкой видимых целей. Выкл. — штатная термография WhiteHot. / Use a monochrome night sensor with visible signatures and IR beams. Off selects native WhiteHot.");
+            irFusion = Config.Bind("Q4", "IR fusion", true, "ИК-канал ПНВ с лазерами и подсветкой EFT независимо от рамок Fusion. Выкл. — штатный WhiteHot без ближнего ИК. / Keep EFT near-IR lasers and illumination with or without Fusion markers. Off selects native thermal only.");
             range = Config.Bind("Q4", "Distance", 1200f, new ConfigDescription("Предел в метрах", new AcceptableValueRange<float>(25, 2500)));
             thermalFloor=Config.Bind("Q4","Thermal floor",38,new ConfigDescription("Яркость холодного фона Q4 (из 255) / Cold background level out of 255",new AcceptableValueRange<int>(12,84)));
             reverseRamp = Config.Bind("Q4", "Reverse thermal ramp", true, "Инверсия исходной палитры EFT для тёмного фона / Reverse the native thermal LUT");
@@ -214,7 +259,7 @@ namespace Nocturne
             Hook(typeof(ArmorComponent), "GetBothColliders", nameof(AdaptBody), true);
             Hook(typeof(ArmorComponent), "GetBothArmorPlates", nameof(AdaptPlates), true);
             Hook(typeof(ArmorComponent), "ApplyDurabilityDamage", nameof(Wear));
-            Logger.LogInfo("NOCTURNE 1.0.0 · forge-solo · " + panelKey.Value + " / F12");
+            Logger.LogInfo("NOCTURNE 1.0.0 · forge-prism · " + panelKey.Value + " / F12");
         }
         void Hook(Type t, string name, string method, bool post = false)
         {

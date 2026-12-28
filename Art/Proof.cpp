@@ -61,15 +61,15 @@ struct Tex {
  vector<byte8> pixels;
  void read(string s){
   ifstream f("Assets/noc-"+s+".tga",ios::binary);
-  pixels.resize(2048*2048*4);f.seekg(18);
+  pixels.resize(4096*4096*4);f.seekg(18);
   if(!f.read((char*)pixels.data(),pixels.size()))throw runtime_error(s);
  }
  Vec get(int index)const {
   const byte8 *p=&pixels[4*index];return {p[2]/255.f,p[1]/255.f,p[0]/255.f};
  }
  Vec sample(int x,int y,float a,float b)const{
-  int i=x+2048*y;
-  return lerp(lerp(get(i),get(i+1),a),lerp(get(i+2048),get(i+2049),a),b);
+  int i=x+4096*y;
+  return lerp(lerp(get(i),get(i+1),a),lerp(get(i+4096),get(i+4097),a),b);
  }
 };
 Tex base,bump,finish;
@@ -80,7 +80,7 @@ void asset(){
  for(u32 j=0;j<n;j++){
   char key[13]={};u32 v,t;
   read(key,12);read(&v,4);read(&t,4);
-  if(v>115000||t>450000||t%3)throw runtime_error("bad index count");
+  if(v>(string(key)=="chest"?305000:115000)||t>(string(key)=="chest"?1125000:450000)||t%3)throw runtime_error("bad index count");
   auto&m=models[key];m.v.resize(v);m.f.resize(t/3);read(m.v.data(),v*32);read(m.f.data(),t*4);
   for(auto a:m.f)if(max({a.a,a.b,a.c})>=v)throw runtime_error("bad indices");
  }
@@ -169,11 +169,12 @@ Vec surface(RayHit& hit,u32 seed,int sample,int rays){
  if(ng.dot(v)<0)ng=ng*-1;
  if(n.dot(ng)<0)n=n*-1;
  Vec source=pos+ng*.00009f;
- float sx=clamp(2048*(a.u*k+b.u*i+c.u*j)-.5f,0.f,2046.99f),sy=clamp(2048*(a.v*k+b.v*i+c.v*j)-.5f,0.f,2046.99f);
- int x=int(sx),y=int(sy),id=x/512+4*(y/512);
+ float sx=clamp(4096*(a.u*k+b.u*i+c.u*j)-.5f,0.f,4094.99f),sy=clamp(4096*(a.v*k+b.v*i+c.v*j)-.5f,0.f,4094.99f);
+ int x=int(sx),y=int(sy),id=x/1024+4*(y/1024);
  Vec color=base.sample(x,y,sx-x,sy-y),normal=bump.sample(x,y,sx-x,sy-y);
  color=color*color;
- const auto *pix=&finish.pixels[(x+2048*y)*4];
+ const auto *pix=&finish.pixels[(x+4096*y)*4];
+ color=color*(.38f+.62f*(pix[1]/255.f));
  float metal=pix[2]/255.f,roughness=1-pix[3]/255.f;
  Vec e=b.p-a.p,f=c.p-a.p;
  float signUV=((b.u-a.u)*(c.v-a.v)-(b.v-a.v)*(c.u-a.u))>0?1:-1;

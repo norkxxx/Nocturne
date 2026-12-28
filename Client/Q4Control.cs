@@ -218,7 +218,7 @@ namespace Nocturne
                 }
                 if(sensorOwner && sensorOwner!=wearer)StopSensor();
                 sensorOwner=wearer;
-                fusion.Infrared=irFusion.Value && thermal.Value;
+                fusion.Infrared=irFusion.Value;
                 fusion.ReversePalette=reverseRamp.Value;
                 fusion.ThermalFloor=thermalFloor.Value;
                 if(nightRequested && !fusion.ScanNight(wearer,manual.Value,intensity.Value)){

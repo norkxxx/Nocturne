@@ -1,4 +1,4 @@
-"""NOCTURNE 0.5.0 • replacement kit. Blender 4.3.2, Y up, face +Z, all dimensions in mm.
+"""NOCTURNE 1.0.0 Weave • replacement kit. Blender 4.3.2, Y up, face +Z, all dimensions in mm.
 blender -b -t 6 --python-exit-code 1 --python Art/BuildModels.py -- --preview
 All pieces are built as solids. Studio reads exactly the exported normals, UVs and indices.
 """
@@ -10,10 +10,21 @@ from contextlib import contextmanager
 art=Path(__file__).resolve().parent
 out=art.parent/'Assets'
 dataDir=out
-distant='--distant' in sys.argv
+horizon='--horizon' in sys.argv
+distant=horizon or '--distant' in sys.argv
+middle='--middle' in sys.argv
+assert not (middle and distant)
+if middle or distant:
+ raise ValueError('Legacy procedural levels are retired. Use bash Art/Weave.sh for all four fitted meshes.')
+grips='glove proximal middle tip thumbbase thumbmid thumbtip'.split()
 models={}; model=None
 clothUV={}
 capUV={}
+linerUV={}
+# UVs in tile space for draped lining, label tape and shaped foam.
+kapMaps={}
+kapLayout={}
+finishedFrame=False
 X=M.Identity(4)
 S=sin;C=cos
 def name(label):
@@ -32,11 +43,11 @@ def load(file):exec(compile((art/file).read_text(),file,'exec'),globals())
 def mesh(v,faces,c=0,b=0,smooth=False,seg=1):
  # Orient before triangulation and split normals on hard joins. Small metal rims need crisp facets.
  bm=bmesh.new()
- vv=[bm.verts.new(after(model,X@V(p))) for p in v]
+ vv=[bm.verts.new(V(p) if finishedFrame else after(model,X@V(p))) for p in v]
  for f in faces:bm.faces.new([vv[k] for k in f])
  bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
  bm.normal_update()
- if b and not distant:
+ if b and not (distant or middle):
   if seg==1 and b>=.71 and model in ('chest','greave','tasset','brace','rig','hip','pack','boot','quad','helmet','glove'):
    seg=2
   # Only spend the extra highlights on visible hard-surface radii.
@@ -68,7 +79,7 @@ def box(x,y,z,w,h,d,c=0,b=.55,angle=0):
 def plate(x,y,z,w,h,d,c=1,b=2,k=.2):
  slab([(x+a*w,y+q*h) for a,q in [(-.5,-.35),(-.39,-.5),(.39,-.5),(.5,-.35),(.5,.31),(.5-k,.5),(k-.5,.5),(-.5,.31)]],z,d,c,b)
 def disk(x,y,z,r,d,c=0,n=12,b=.35):
- if distant:n=min(n,14)
+ if distant or middle:n=min(n,8 if horizon else 14)
  elif n>=10 and model in ('quad','helmet','chest','pack','hip','brace','greave','tasset','boot'):
   n+=n//2 if r>5 else n//3
  skin([(x+r*C(i*2*pi/n),y+r*S(i*2*pi/n),z+k*d/2) for k in (-1,1) for i in range(n)],n,c,b,1)
@@ -78,10 +89,15 @@ def slash(x,y,z,s=1):
  for u in (-1,1):box(x+u*5*s,y,z,4.7*s,21*s,1.3,7,.25,-23)
 def sgn(v,p):return math.copysign(abs(v)**p,v)
 def hull(rows,c=4,n=32,sq=1,b=0,smooth=1):
+ if horizon:n=min(16,n)
  skin([(x+rx*sgn(C(i*2*pi/n),sq),y,z+rz*sgn(S(i*2*pi/n),sq)) for y,rx,rz,x,z in rows for i in range(n)],n,c,b,smooth)
 def cord(pts,r,c=2,n=6,loop=False):
- if distant:
-  if r<2.1:return
+ if middle:
+  if r<(1.69 if model in grips else 1.16):return
+  n=4
+  if len(pts)>24 and not loop:pts=pts[:-1:2]+[pts[-1]]
+ elif distant:
+  if r<(4 if horizon else 2.1):return
   n=4
   if len(pts)>24 and not loop:pts=pts[:-1:3]+[pts[-1]]
  elif model in ('chest','greave','tasset','brace','pack','hip','helmet','quad','boot','waist','shin','pauldron','sleeve','cuff','thigh'):
@@ -105,7 +121,7 @@ def pillow(x,y,z,w,h,d,c=4,r=8,edge=3,pipe=True):
  edge=min(edge,d*.44,w*.17,h*.17)
  v=[]
  for f,l in [(-1,1),(-.78,.23),(-.29,0),(.62,0),(.91,.42),(1,1)]:
-  pts=rounded(w-2*l*edge,h-2*l*edge,r-l*edge*.48,1 if distant else (7 if model in ("rig","jacket","glove") else 9))
+  pts=rounded(w-2*l*edge,h-2*l*edge,r-l*edge*.48,1 if distant or middle else (7 if model in ("rig","jacket","glove") else 9))
   v.extend((x+a,y+q,z+f*d*.5) for a,q in pts)
  skin(v,len(pts),c,0,2)
  if pipe:cord([(x+a,y+q,z+d*.5-.25) for a,q in pts],.82,13,5,True)
@@ -143,17 +159,47 @@ def emit(dest=out/"nocturne.geo"):
   write('II',0x34434f4e,len(models))
   for label,objects in models.items():
    flat=[];triangles=[];lookup={}
+   segments=[]
    for m,col in objects:
     m.calc_loop_triangles()
     vs=[tuple(round(v*.001,6) for v in q.co) for q in m.vertices]
     lo,hi=[V(tuple(op(v[k] for v in vs) for k in range(3))) for op in (min,max)]
+    if middle and col not in (7,8,9):
+     short,wide,long=sorted(hi-lo)
+     factor=.52 if label=='quad' else .74 if label in grips else 1
+     if long<.010*factor or wide<.0036*factor or short<.0007*factor:continue
     if distant and label in distanceParts and col not in (7,8,9):
      # Discard only sub-pixel fittings. Keep glazing, insignia and shell profiles.
      e=sorted(hi-lo)
-     factor=.52 if label=='quad' else 1
+     factor=(.52 if label=='quad' else .32 if label in grips else 1)*(1.56 if horizon else 1)
      if e[2]<.026*factor or e[1]<.010*factor or e[0]<.0015*factor:continue
+    if horizon and m not in capUV and m not in clothUV and col not in (7,8,9):
+     # Keep closed shells intact. Dissolve shallow creases only on rigid
+     # parts carrying local projections. Never collapse wrap UV seams.
+     if label=='glove' and m != objects[0][0] and max(hi-lo)<.078:continue
+     if len(m.polygons)>32:
+      bm=bmesh.new();bm.from_mesh(m);bm.normal_update()
+      bmesh.ops.dissolve_limit(bm,angle_limit=.235,verts=list(bm.verts),edges=list(bm.edges),use_dissolve_boundaries=False)
+      bm.normal_update();bm.to_mesh(m);bm.free();m.update();m.calc_loop_triangles()
+      vs=[tuple(round(v*.001,6) for v in q.co) for q in m.vertices]
+    segments.append((len(triangles)//3,col))
     center=(lo+hi)*.5
     density=.79/max(.087,max(hi-lo))
+    # Individually orient cut cloth and hard inserts. Stretch is uniform and
+    # identical on the two mirrored shoulder tools. Optical and unwrapped UVs bypass it.
+    key=sum((k+1)*int(round(center[k]*10000)) for k in range(3))
+    # Derive the seed from dimensions / position so that optional badges do not affect it.
+    key+=int(sum(hi-lo)*11000)
+    vary=(col in (0,1,2,3,4,5,13,15) and max(hi-lo)<.252 and
+          not (label=='chest' and len(segments)>kapStart))
+    su,sv=1,1
+    du0=dv0=0.
+    if vary:
+     su=-1 if key%2 else 1
+     sv=-1 if key%7<3 else 1
+     margin=(.39-.5*density*max(hi-lo))
+     du0=max(0,margin)*S(key*.913)
+     dv0=max(0,margin)*C(key*.761)
     corners=list(m.corner_normals);loops=m.loops
     for tri in m.loop_triangles:
      j0,j1,j2=tri.loops
@@ -173,6 +219,13 @@ def emit(dest=out/"nocturne.geo"):
        cols=[j%ncol for j in indices]
        shift=max(cols)-min(cols)>ncol//2
        isoline={j:((ncol if shift and j%ncol==0 else j%ncol)/ncol,1-(j//ncol)/(nrow-1)) for j in indices}
+     pad=linerUV.get(m)
+     if pad:
+      height,width=pad
+      ids=[loops[j].vertex_index for j in (j0,j1,j2)]
+      if max(ids)<height*width:
+       tileIndex=4
+       isoline={j:((j%width)/(width-1),1-(j//width)/(height-1)) for j in ids}
      shape=capUV.get(m)
      if shape:
       us,fs=shape
@@ -180,23 +233,45 @@ def emit(dest=out/"nocturne.geo"):
       if max(ids)<len(us)*len(fs):
        tileIndex=12
        isoline={j:((us[j//len(fs)]+6)/12,1-fs[j%len(fs)]) for j in ids}
+     kap=kapMaps.get(m)
+     if kap:
+      coords,tileIndex=kap
+      ids=[loops[j].vertex_index for j in (j0,j1,j2)]
+      if max(ids)<len(coords):
+       isoline={j:coords[j] for j in ids}
+     plate_uv=printed.get(m)
+     if plate_uv:
+      ids=[loops[j].vertex_index for j in (j0,j1,j2)]
+      if max(ids)<len(plate_uv):
+       tileIndex=14
+       isoline={j:plate_uv[j] for j in ids}
      keys=[]
+     # Reserve atlas 4 for spacer mesh. Match visible liners to their own unrolled coordinates.
+     surface=13 if col==4 and not pad else col
      for j,p in zip((j0,j1,j2),vertices):
       n=corners[j].vector
       unit=(n if n.length_squared>1e-6 else face).normalized()
-      u=(col%4+.5+(p[iX]-center[iX])*density)*.25
-      v=(col//4+.5+(p[iY]-center[iY])*density)*.25
+      u=(surface%4+.5+du0+su*(p[iX]-center[iX])*density)*.25
+      v=(surface//4+.5+dv0+sv*(p[iY]-center[iY])*density)*.25
+      if surface==14:v=(3+.29+.431*(p[iY]-center[iY])*density)*.25
       # Stable visor coordinates in both eyes, independent of triangle projection.
       if label=='helmet' and col==8:
        u=(.5+(abs(p[0])-.038)/.111)*.25
        v=(2.5+(p[1]-.005)/.088)*.25
       if isoline:
        du,dv=isoline[loops[j].vertex_index]
-       u=(tileIndex%4+.11+.78*du)*.25
-       v=(tileIndex//4+.11+.78*dv)*.25
+       u=(tileIndex%4+(du if plate_uv else .11+.78*du))*.25
+       v=(tileIndex//4+(dv if plate_uv else .11+.78*dv))*.25
+      # KAP contrast thread, regular thread and bar tacks get their own
+      # three dyed yarn lanes below the webbing tile, away from metal UVs.
+      if label=='chest' and len(segments)>kapStart and col in (1,3,7):
+       assert not isoline
+       shift={1:.176,3:.5,7:.824}[col]
+       u=(1+shift+.317*(p[iX]-center[iX])*density)*.25
+       v=(1+.049+.077*(p[iY]-center[iY])*density)*.25
       if label=='quad' and col==9:
        # Invert the small toe-out on the four objective covers.
-       yaw=rad(7*min((-3,-1,1,3),key=lambda d:abs(center.x-d*.027- (.034*S(rad(7*d))))))
+       yaw=rad(7*min((-3,-1,1,3),key=lambda d:abs(center.x-q4_axis(d)*.001- (.034*S(rad(7*d))))))
        u=(1.5+((p[0]-center.x)*C(yaw)-(p[2]-center.z)*S(yaw))/.042)*.25
        v=(2.5+(p[1]-center.y)/.042)*.25
       uv=struct.unpack('<2f',struct.pack('<2f',u,v))
@@ -206,21 +281,25 @@ def emit(dest=out/"nocturne.geo"):
      for key in keys:
       if key not in lookup:lookup[key]=len(flat);flat.append(key)
       triangles.append(lookup[key])
+   if label=='chest' and kapLayout:
+    import json
+    offsets=[a for a,_ in segments]+[len(triangles)//3]
+    table={key:[offsets[start],offsets[end]] for key,(start,end) in kapLayout.items()}
+    (art/'Materials'/'kap.json').write_text(json.dumps(table,indent=1)+'\n')
+   if '--parts' in sys.argv:
+    directory=Path(sys.argv[sys.argv.index('--parts')+1]);directory.mkdir(parents=True,exist_ok=True)
+    (directory/(label+'.parts')).write_text(''.join(f'{a} {b}\n' for a,b in segments))
    print(label,len(flat),len(triangles)//3,flush=True)
-   assert len(flat)<=115000 and 0<len(triangles)<=450000
+   assert len(flat)<=(305000 if label=='chest' else 115000) and 0<len(triangles)<=(1125000 if label=='chest' else 450000)
    write("12sII",label.encode(),len(flat),len(triangles))
    for data in flat:write("8f",*data)
    write(str(len(triangles))+'I',*triangles)
  tmp.replace(dest)
 if '--render-only' not in sys.argv:
- for file in ('Contour.py','Forge.py','Helmet.py','Carrier.py','Limbs.py','Loose.py','Extremities.py'):load(file)
+ for file in ('Contour.py','Forge.py','Exterior.py','Prism.py','Helmet.py','Carrier.py','Limbs.py','Loose.py','Extremities.py'):load(file)
  # The negative-X arm has identical attachment geometry but no unit marks.
  models['plaincap']=[(m,c) for m,c in models['pauldron'] if c!=7]
  assert len(models['plaincap'])==len(models['pauldron'])-2
- if distant:
-  distanceParts="helmet quad jacket chest rig pack waist hip sleeve pauldron cuff brace thigh tasset shin greave boot plaincap".split()
-  models={k:models[k] for k in distanceParts}
-  emit(dataDir/'nocturne.lod')
- else:emit()
+ emit()
 if '--preview' in sys.argv:
  load('Studio.py')

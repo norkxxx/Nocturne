@@ -1,0 +1,242 @@
+{
+ "Back/Backing": [
+  99730,
+  117698
+ ],
+ "Back/Cell 01/Skirt": [
+  117698,
+  119346
+ ],
+ "Back/Cell 01/Spacer": [
+  119346,
+  121106
+ ],
+ "Back/Cell 01/Welt": [
+  121106,
+  124370
+ ],
+ "Back/Cell 02/Skirt": [
+  124370,
+  126018
+ ],
+ "Back/Cell 02/Spacer": [
+  126018,
+  127778
+ ],
+ "Back/Cell 02/Welt": [
+  127778,
+  131042
+ ],
+ "Back/Cell 03/Skirt": [
+  131042,
+  132690
+ ],
+ "Back/Cell 03/Spacer": [
+  132690,
+  134450
+ ],
+ "Back/Cell 03/Welt": [
+  134450,
+  137730
+ ],
+ "Back/Cell 04/Skirt": [
+  137730,
+  139378
+ ],
+ "Back/Cell 04/Spacer": [
+  139378,
+  141138
+ ],
+ "Back/Cell 04/Welt": [
+  141138,
+  144418
+ ],
+ "Back/Cell 05/Skirt": [
+  144418,
+  146066
+ ],
+ "Back/Cell 05/Spacer": [
+  146066,
+  147826
+ ],
+ "Back/Cell 05/Welt": [
+  147826,
+  151074
+ ],
+ "Back/Cell 06/Skirt": [
+  151074,
+  152722
+ ],
+ "Back/Cell 06/Spacer": [
+  152722,
+  154482
+ ],
+ "Back/Cell 06/Welt": [
+  154482,
+  157730
+ ],
+ "Back/Badge": [
+  157730,
+  160170
+ ],
+ "Front/Backing": [
+  160170,
+  177722
+ ],
+ "Front/Cell 01/Skirt": [
+  177722,
+  179370
+ ],
+ "Front/Cell 01/Spacer": [
+  179370,
+  181130
+ ],
+ "Front/Cell 01/Welt": [
+  181130,
+  184362
+ ],
+ "Front/Cell 02/Skirt": [
+  184362,
+  186010
+ ],
+ "Front/Cell 02/Spacer": [
+  186010,
+  187770
+ ],
+ "Front/Cell 02/Welt": [
+  187770,
+  191002
+ ],
+ "Front/Cell 03/Skirt": [
+  191002,
+  192650
+ ],
+ "Front/Cell 03/Spacer": [
+  192650,
+  194410
+ ],
+ "Front/Cell 03/Welt": [
+  194410,
+  197658
+ ],
+ "Front/Cell 04/Skirt": [
+  197658,
+  199306
+ ],
+ "Front/Cell 04/Spacer": [
+  199306,
+  201066
+ ],
+ "Front/Cell 04/Welt": [
+  201066,
+  204314
+ ],
+ "Front/Cell 05/Skirt": [
+  204314,
+  205962
+ ],
+ "Front/Cell 05/Spacer": [
+  205962,
+  207722
+ ],
+ "Front/Cell 05/Welt": [
+  207722,
+  210938
+ ],
+ "Front/Cell 06/Skirt": [
+  210938,
+  212586
+ ],
+ "Front/Cell 06/Spacer": [
+  212586,
+  214346
+ ],
+ "Front/Cell 06/Welt": [
+  214346,
+  217562
+ ],
+ "Front/Badge": [
+  217562,
+  220002
+ ],
+ "Right/Backing": [
+  220002,
+  233730
+ ],
+ "Right/Cell 01/Skirt": [
+  233730,
+  235378
+ ],
+ "Right/Cell 01/Spacer": [
+  235378,
+  237138
+ ],
+ "Right/Cell 01/Welt": [
+  237138,
+  240514
+ ],
+ "Right/Cell 02/Skirt": [
+  240514,
+  242162
+ ],
+ "Right/Cell 02/Spacer": [
+  242162,
+  243922
+ ],
+ "Right/Cell 02/Welt": [
+  243922,
+  247266
+ ],
+ "Right/Cell 03/Skirt": [
+  247266,
+  248914
+ ],
+ "Right/Cell 03/Spacer": [
+  248914,
+  250674
+ ],
+ "Right/Cell 03/Welt": [
+  250674,
+  253986
+ ],
+ "Left/Backing": [
+  253986,
+  267714
+ ],
+ "Left/Cell 01/Skirt": [
+  267714,
+  269362
+ ],
+ "Left/Cell 01/Spacer": [
+  269362,
+  271122
+ ],
+ "Left/Cell 01/Welt": [
+  271122,
+  274498
+ ],
+ "Left/Cell 02/Skirt": [
+  274498,
+  276146
+ ],
+ "Left/Cell 02/Spacer": [
+  276146,
+  277906
+ ],
+ "Left/Cell 02/Welt": [
+  277906,
+  281250
+ ],
+ "Left/Cell 03/Skirt": [
+  281250,
+  282898
+ ],
+ "Left/Cell 03/Spacer": [
+  282898,
+  284658
+ ],
+ "Left/Cell 03/Welt": [
+  284658,
+  287970
+ ]
+}

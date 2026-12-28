@@ -77,12 +77,12 @@ void Save(string key)
        region=new[]{region.x,region.y,region.width,region.height},
        box=new[]{box.x,box.y,box.width,GUI.layers[^1].box.height}});
 }
-Check(Q4Signal.InfraredTarget(.135f,1)==1 && Q4Signal.InfraredTarget(0,1)==2.15f &&
-    Q4Signal.InfraredTarget(1,1)==.36f && Q4Signal.InfraredTarget(float.NaN,1)==1,"IR meter limits");
+Check(Q4Signal.InfraredTarget(.105f,1)==1 && Q4Signal.InfraredTarget(0,1)==2.85f &&
+    Q4Signal.InfraredTarget(1,1)==.16f && Q4Signal.InfraredTarget(float.NaN,1)==1,"IR meter limits");
 receiver.Infrared=true;
 Tick();
 Check(receiver.Assisted && !receiver.NightRunning && nv.On && !heat.On && nv.Color==Color.white && Peak()>112,"raid IR background with signatures");
-Check(Math.Abs(nv.Intensity-1.25f)<.001f,"IR starts at half of NV");
+Check(Math.Abs(nv.Intensity-.9125f)<.001f,"IR starts at 36.5 percent of NV");
 for(int j=0;j<20;j++){Tick();Check(nv.On && !heat.On && Peak()>112,"stable IR pass");}
 Physics.cover=_=>solid;Tick();Check(Peak()==0,"no IR mask behind wall");
 Physics.cover=_=>no;
@@ -232,7 +232,14 @@ receiver.Reset();
 foreach(var rtTarget in new RenderTexture[]{null,new RenderTexture{antiAliasing=4}}){
     Tick(960,true);RenderTexture.active=rtTarget;
     render.Invoke(typeof(Fusion).GetField("probe",flag).GetValue(receiver),null);
-    Check(RenderTexture.active==rtTarget && RenderTexture.held==0,"no backbuffer or MSAA writes");receiver.Reset();
+    Check(RenderTexture.active==rtTarget && RenderTexture.held==0,"no backbuffer or MSAA writes");
+    Check(RenderTexture.mirrors==1 && CameraManager.Instance.Camera.meter?.dest.width==64,"single private copy attached");
+    render.Invoke(typeof(Fusion).GetField("probe",flag).GetValue(receiver),null);
+    Check(RenderTexture.held==1 && RenderTexture.active==rtTarget,"backbuffer and MSAA metering");
+    AsyncGPUReadback.next(brightGpu);
+    Tick(960,true);Check(receiver.Gain<1,"fallback contracts on glare");
+    receiver.Reset();
+    Check(RenderTexture.mirrors==0 && CameraManager.Instance.Camera.meter==null,"release fallback copy");
 }
 RenderTexture.active=null;
 // Exercise sampling and ordinary frames with no change in scene surface

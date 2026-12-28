@@ -1,7 +1,7 @@
 load("Boot.py")
 # Glove backplate, separate knuckles and palm. Mirrored once at the wrist.
 name('glove')
-hull([(21,35,28,0,0),(13,42,30,0,0),(-8,43,32,0,-2),(-26,46,30,-1,-2),(-46,49,27,-1,0),(-64,51,25,0,0),(-77,49,21,0,0),(-87,45,17,-2,-1),(-94,33,12,-5,-3)],4,32,.78,1)
+hull([(21,35,28,0,0),(13,42,30,0,0),(-8,43,32,0,-2),(-26,46,30,-1,-2),(-46,49,27,-1,0),(-64,51,25,0,0),(-77,49,21,0,0),(-87,45,17,-2,-1),(-94,33,12,-5,-3)],4,20 if distant else 32,.78,1)
 band(6,43,21,32,5,2)
 for y in (-7,-12,-16):
  cord([(42*S(a),y+3*S(2*a+y*.2),31*C(a)-2) for a in (k*pi/18 for k in range(36))],1.19,2,6,True)
@@ -27,6 +27,12 @@ def panel(t,height):
 g=[panel(-.03,-9),panel(-.03,0),panel(.035,1),panel(.16,5.2),panel(.5,5.3),panel(.84,4.7)]
 skin(sum(g,[]),len(contour),1,.47,0)
 cord(g[1],1.28,3,6,True);cord(g[3],.65,6,5,True)
+# Flexible ribbed patch integrated with the bowed knuckle plate.
+for j in range(3):
+ y=-44-5.3*j
+ drawcord([(-18,y,35.6),(-9,y-1.6,37.7),(0,y-1.3,38.39),(12,y-.2,37.8),(21,y+2,35.7)],1.32,2)
+for i in range(-4,5):
+ box(-5+i*4.28,5,38.76,1.5,8,1.3,2,.27,14)
 for edge in (2,7,9,10):cord([g[2][edge],g[3][edge]],.61,6,5)
 with frame(-30,-55,31,yaw=-28):
  disk(0,0,0,5.1,4,0,12,.3);bolt(0,0,2.4,3.55)

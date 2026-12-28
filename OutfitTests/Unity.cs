@@ -38,6 +38,7 @@ public class Component:Object
 {
     public GameObject gameObject;
     public Transform transform=>gameObject.transform;
+    public T GetComponentInParent<T>() where T:Component=>GetComponent<T>()??transform.parent?.GetComponentInParent<T>();
     public T[] GetComponentsInChildren<T>(bool inactive) where T:Component=>gameObject.Tree<T>().ToArray();
     public T GetComponent<T>() where T:Component=>gameObject.GetComponent<T>();
     public bool TryGetComponent<T>(out T c) where T:Component=>gameObject.TryGetComponent(out c);
@@ -65,27 +66,40 @@ public class Transform:Component
 public class MonoBehaviour:Component{}
 public class Renderer:Component{public bool isVisible;public bool forceRenderingOff,enabled=true;public Bounds bounds=new(Vector3.zero,new(.4f,.55f,.32f));}
 public class SkinnedMeshRenderer:Renderer{public Mesh sharedMesh; public void BakeMesh(Mesh m){m.vertices=sharedMesh.vertices.ToArray();} public Transform[] bones=Array.Empty<Transform>();}
-public class MeshRenderer:Renderer{public Material sharedMaterial;}
+public record struct Vector4(float x,float y,float z,float w);
+public class MaterialPropertyBlock{public Vector4 ST;public void SetVector(string key,Vector4 v)=>ST=v;}
+public class MeshRenderer:Renderer{
+    public Material sharedMaterial;
+    public Material[] sharedMaterials;
+    public Dictionary<int,Vector4> offsets = new();
+    public void SetPropertyBlock(MaterialPropertyBlock b,int slot)=>offsets[slot]=b.ST;
+}
 public class MeshFilter:Component{public Mesh sharedMesh;}
 public class CapsuleCollider:Component{public float radius,height;public int direction=1;public Vector3 center;}
 public class Shader:Object{public static Shader Find(string name)=>new(){name=name};}
 public record struct Color(float r,float g,float b,float a);
 public class Material(Shader sh):Object
 {
+    public Material(Material m):this(m.shader){}
+    public void SetColor(string n,Color v){}
     public Shader shader=sh;
     public Texture2D mainTexture;
     public Color color;
     public bool HasProperty(string n)=>true;
-    public void SetTexture(string n,Texture2D t){}
-    public void EnableKeyword(string n){}
-    public void SetFloat(string n,float f){}
+    public Dictionary<string,Texture2D> textures=new();
+    public Dictionary<string,float> parameters=new();
+    public HashSet<string> keywords=new();
+    public void SetTexture(string n,Texture2D t)=>textures[n]=t;
+    public void EnableKeyword(string n)=>keywords.Add(n);
+    public void SetFloat(string n,float f)=>parameters[n]=f;
 }
 public enum TextureFormat{RGBA32}
-public enum FilterMode{Trilinear}
+public enum FilterMode{Trilinear,Bilinear}
 public enum TextureWrapMode{Clamp}
 public class Texture2D(int width,int height,TextureFormat f,bool mip,bool linear):Object
 {
     public static int uploads;
+    public int resolution=>width;
     public FilterMode filterMode;
     public TextureWrapMode wrapMode;
     public int anisoLevel;
@@ -96,15 +110,31 @@ public class Texture2D(int width,int height,TextureFormat f,bool mip,bool linear
         if(data.Length!=total)throw new UnityException("LoadRawTextureData: not enough data provided (will result in overread).");
     }
     public void SetPixelData<T>(T[] data,int level,int start){
-        valid=typeof(T)==typeof(byte)&&level==0&&start==0&&mip&&width==2048&&height==2048&&
+        valid=typeof(T)==typeof(byte)&&level==0&&start==0&&mip&&width==height&&
+            (name=="NOC / aperture" ? width is 512 or 256 or 128 or 64 : width is 4096 or 2048 or 1024 or 512)&&
             f==TextureFormat.RGBA32&&data.Length==width*height*4&&linear==!name.EndsWith("albedo");
+        if(name=="NOC / contact") valid=typeof(T)==typeof(byte)&&level==0&&start==0&&!mip&&!linear&&
+            width==256&&height==2&&data.Length==2048&&f==TextureFormat.RGBA32&&filterMode==FilterMode.Bilinear;
+        if(valid && name=="NOC / contact"){
+            var bytes=(byte[])(object)data;
+            valid=bytes[0]==128 && bytes[1020]>0 && bytes[1020]<100;
+            for(int i=0;i<1024;i+=4)
+                valid &= bytes[i]==bytes[i+1] && bytes[i]==bytes[i+2] && bytes[i+3]==255 &&
+                         (i==0 || bytes[i]<=bytes[i-4]) && bytes[i]==bytes[i+1024];
+        }
         if(!valid)throw new Exception("Invalid base level");
     }
-    public void Apply(bool generate,bool free){if(!valid||!generate||!free)throw new Exception("bad mip chain");uploads++;}
+    public void Apply(bool generate,bool free){if(!valid||generate!=mip||!free)throw new Exception("bad mip chain");uploads++;}
 }
 public class Mesh:Object{
+    public int subMeshCount=1;
+    public readonly Dictionary<int,List<int>> subs=new();
+    public void SetTriangles(List<int> t,int slot,bool recalc){
+        if(slot<0||slot>=subMeshCount||t.Count%3!=0||t.Any(x=>x<0||x>=vertices.Length))throw new Exception("submesh");
+        subs[slot]=t;
+    }
     public Rendering.IndexFormat indexFormat;
-    public Vector3[] vertices,normals;public Vector2[] uv;public int[] triangles;
+    public Vector3[] vertices,normals;public Vector2[] uv,uv2;public int[] triangles;
     public Bounds bounds;public bool uploaded;
     public void RecalculateTangents(){}
     public void RecalculateBounds(){bounds=new(vertices[0],Vector3.zero);foreach(var v in vertices)bounds.Encapsulate(new Bounds(v,Vector3.zero));}

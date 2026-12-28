@@ -24,6 +24,7 @@ namespace EFT
     public class Part:Component{public Component Collider;public string BodyPartColliderType;}
     public class Bones:Component{public Joint Head,Spine3,Pelvis,Ribcage,LeftThigh1,RightThigh1,LeftShoulder,RightShoulder;public Part[] BodyPartColliders;}
     public class View{public GameObject Model;}
+    public class Player:Component { public Vector3 LookDirection=Vector3.forward; }
     public class PlayerBody:Component{
         public class ViewPoint{public EPointOfView Value;}
         public ViewPoint PointOfView;
@@ -46,18 +47,21 @@ namespace Nocturne
         public static void Preview(Item i,GameObject g,EFT.UI.WeaponModding.WeaponPreview view=null)=>InspectReady(g,i,view);
         public static Transform Mark(Slot slot, CompoundItem i,Transform bone){InspectPin(slot,i,ref bone);return bone;}
         public static PlayerBody Confirmed;
+        internal static bool ExtendedLod {get;set;}
         internal static float distance2;
-        internal static float DistanceSquared(PlayerBody b)=>distance2;
+        internal static float scopeFactor=1;
+        internal static float DistanceSquared(PlayerBody b,out float zoom){zoom=scopeFactor;return distance2;}
         internal static bool SquadBody(PlayerBody body) => ReferenceEquals(body,Confirmed);
         public static void FitBody(PlayerBody body)=>Refit(body);
         Sprite ReadSprite(int tile,int key,int w,int h)=>tile==3 && w==384 && h==384?new Sprite():null;
         public static void Compact(EFT.UI.ItemSpecificationPanel panel,Item item)=>ShowPackPanel(panel,item);
         public static void Filter(EFT.UI.WeaponModding.ModdingScreenSlotView slot,CompoundItem item)=>ShroudHint(slot,new Slot{ID="mod_nvg"},item);
     }
+    public sealed class HandLifetime:MonoBehaviour {internal void SelectLevel(int level){}}
     internal static partial class Gallery{
         static Material badgeMat;
         static Texture2D badgeFace;
-        static void Remember(string id,Vector3[] v,Vector3[] n,Vector2[] uv,int[] tri){}
+        static void Remember(string id,Vector3[] v,Vector3[] n,Vector2[] uv,int[] tri,int lod,Vector2[] contact){}
         static void ClearHands(){}
         internal static int Count=>meshes.Count;
     }

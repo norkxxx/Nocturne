@@ -65,6 +65,7 @@ namespace Nocturne
     }
     public sealed partial class Shell : MonoBehaviour
     {
+        VisorDrive gaze;
         readonly GearDetail detail = new GearDetail();
         readonly List<GameObject> pieces = new List<GameObject>();
         readonly List<Renderer> hidden = new List<Renderer>();
@@ -299,6 +300,11 @@ namespace Nocturne
                     var size=new Vector3(1.16f,1.23f,1.15f);
                     HeadFit(active,frame.Head,rot,ref pos,ref size);
                     Attach("helmet",frame.Head,pos,rot,size);
+                    if (helmetRoot && helmetRoot.GetComponent<MeshFilter>().sharedMesh.subMeshCount==3)
+                    {
+                        try { gaze=new VisorDrive(helmetRoot,frame.Head,active); }
+                        catch(Exception e) {Debug.LogWarning("NOC / passive visor: "+e.Message);}
+                    }
                 }
                 else if (label == "pack")
                     Attach("pack", frame.Spine, center - forward * .213f - up * .034f, rot * Quaternion.Euler(0, 180, 0),new Vector3(1.06f,1.08f,1.06f));
@@ -347,7 +353,15 @@ namespace Nocturne
             if (helmetRoot) SyncOptic();
             if (pieces.Count == 0) return;
             bool worn=preview==null && body && !Tailor.First(body);
-            if (worn) detail.Update(body,pieces,optic);
+            if (worn)
+            {
+                detail.Update(body,pieces,optic);
+                if (gaze!=null)
+                {
+                    try { gaze.Tick(); }
+                    catch(Exception e) {gaze=null;Debug.LogWarning("NOC / gaze paused: "+e.Message);}
+                }
+            }
             SetVisible(preview!=null || worn);
         }
         void OnEnable()
@@ -368,6 +382,7 @@ namespace Nocturne
             RestoreMarkers();
             SetVisible(false);
             ReleaseOptic();
+            gaze=null;
             helmetRoot = null;
             hidden.Clear();
             wear.Clear();

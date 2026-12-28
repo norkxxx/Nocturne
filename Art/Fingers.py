@@ -8,7 +8,9 @@ def phalanx(length,width,depth,tip=False):
        (-.70*l,.952,.94,-.06)]
  if tip:rows+=[(-.83*l,.889,.893,-.097),(-.92*l,.695,.702,-.151),(-.98*l,.562,.55,-.19),(-1.045*l,.24,.25,-.202)]
  else:rows+=[(-.86*l,.95,.931,-.043),(-l,.885,.915,-.028),(-l-.31*w,.764,.786,-.012),(-l-.53*w,.46,.49,0)]
- hull([(y,w*wx,d*dz,0,d*r) for y,wx,dz,r in rows],2,35,.84,0,2)
+ if distant:rows=[rows[j] for j in ((0,3,7,10,11) if horizon else (0,1,3,5,7,9,10,11))]
+ hull([(y,w*wx,d*dz,0,d*r) for y,wx,dz,r in rows],2,6 if horizon else 9 if distant else 14 if middle else 35,.84,0,2)
+ if distant:return
  # Three low, biased folds at the flexion joint. Lateral seams flow into the fingertip.
  for j in range(3):
   z=d*(.99+.019*C(j*1.55))

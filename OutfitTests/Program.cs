@@ -8,30 +8,75 @@ string assets=Path.GetFullPath(args[0]);
 string geo=Path.Combine(assets,"nocturne.geo");
 var pixels=File.ReadAllBytes(Path.Combine(assets,"noc-albedo.tga"))[18..];
 try{
-    new Texture2D(2048,2048,TextureFormat.RGBA32,true,false).LoadRawTextureData(pixels);
+    new Texture2D(4096,4096,TextureFormat.RGBA32,true,false).LoadRawTextureData(pixels);
     throw new Exception("expected short mip buffer");
 }catch(UnityException e){Check(e.Message.Contains("not enough"),"legacy mip failure");}
 Gallery.Load(geo);
-Check(Gallery.Count==29 && Texture2D.uploads==3 && Debug.errors.Count==0,Gallery.Report);
+Check(Gallery.Count==29 && Texture2D.uploads==17 && Debug.errors.Count==0,Gallery.Report);
+var ramp=Gallery.Palette(0).textures["_DetailAlbedoMap"];
+for(int lod=0;lod<4;lod++)
+{
+    var m=Gallery.Palette(lod);
+    Check(m.textures["_DetailAlbedoMap"]==ramp && m.keywords.Contains("_DETAIL_MULX2") &&
+        m.parameters["_UVSec"]==1f && m.parameters["_OcclusionStrength"]==.78f,"contact binding "+lod);
+    Check(m.textures["_OcclusionMap"]==m.textures["_MetallicGlossMap"] &&
+        m.textures["_OcclusionMap"].resolution==(4096>>lod) &&
+        m.textures["_BumpMap"].resolution==m.mainTexture.resolution,"atlas pairing "+lod);
+}
 Console.WriteLine(Gallery.Report);
 {
-    var model = new GameObject("Detail",typeof(MeshFilter));
+    var dummy=new GameObject("Detail");
+    var actor=dummy.AddComponent<PlayerBody>();
+    var model=Gallery.Add("jacket",dummy.transform,Vector3.zero,Quaternion.identity,Vector3.one,0);
+    var testHelmet=Gallery.Add("helmet",dummy.transform,Vector3.zero,Quaternion.identity,Vector3.one,0);
     var part=model.GetComponent<MeshFilter>();
+    var skinMaterial=model.GetComponent<MeshRenderer>();
+    var visor=testHelmet.GetComponent<MeshRenderer>();
+    var near=part.sharedMesh;
     var checkLOD=new GearDetail();
-    var near=part.sharedMesh=Gallery.Get("jacket");
-    var kit=new List<GameObject>{model};
-    Plugin.distance2=33*33;
-    checkLOD.Update(null,kit,null);
-    Check(part.sharedMesh!=near && part.sharedMesh.uploaded,"far geometry active");
-    var lens = new GameObject("Optic",typeof(MeshFilter));
-    var attachment=lens.GetComponent<MeshFilter>();
-    attachment.sharedMesh=Gallery.Get("quad");
-    Plugin.distance2=28*28;Time.unscaledTime+=.25f;
-    checkLOD.Update(null,kit,lens);
-    Check(part.sharedMesh!=near && attachment.sharedMesh!=Gallery.Get("quad"),"hysteresis and new attachment");
-    Plugin.distance2=25*25;Time.unscaledTime+=.25f;
-    checkLOD.Update(null,kit,lens);
-    Check(part.sharedMesh==near && attachment.sharedMesh==Gallery.Get("quad"),"full resolution restored");
+    var kit=new List<GameObject>{model,testHelmet};
+    var historic=new Dictionary<int,Mesh>();
+    void Distance(float metres,int level,GameObject attachment=null)
+    {
+        Plugin.distance2=metres*metres;
+        Time.unscaledTime+=.12f;
+        checkLOD.Update(null,kit,attachment);
+        var mesh=part.sharedMesh;
+        Check(mesh.uv2.Length==mesh.vertices.Length && mesh.uv2.All(p=>p.x>=0 && p.x<=1 && p.y==.5f),"contact "+metres);
+        Check(mesh.uploaded && skinMaterial.sharedMaterial==Gallery.Palette(level),"distance/material "+metres);
+        if(historic.TryGetValue(level,out var prior))Check(mesh==prior,"reused mesh");
+        else { Check(!historic.ContainsValue(mesh),"distinct mesh"); historic.Add(level,mesh); }
+        var glass=testHelmet.GetComponent<MeshFilter>().sharedMesh;
+        Check(visor.sharedMaterials.Length==3 && visor.sharedMaterials[0]==Gallery.Palette(level),"visor material");
+        Check(glass.subs.Count==3 && glass.subs.Values.Sum(x=>x.Count)==glass.triangles.Length,"visor partition");
+        if(attachment)Check(attachment.GetComponent<MeshRenderer>().sharedMaterial==Gallery.Palette(level),"late optic");
+    }
+    Distance(0,0);Distance(24.99f,0);Distance(25,1);Distance(60,2);Distance(150,3);
+    var lens=Gallery.Add("quad",dummy.transform,Vector3.zero,Quaternion.identity,Vector3.one,0);
+    Distance(130,3,lens);Distance(129,2,lens);Distance(50,2,lens);Distance(49,1,lens);
+    Distance(20,1,lens);Distance(19,0,lens);Distance(510,3,lens);Distance(1,0,lens);
+    Check(part.sharedMesh==near && lens.GetComponent<MeshFilter>().sharedMesh==Gallery.Get("quad"),"full resolution restored");
+    Distance(80,2);
+    Plugin.scopeFactor=4;
+    Distance(80,0);Distance(100,1);Distance(90,1);Distance(79,0);
+    Plugin.scopeFactor=1;
+    Distance(80,2);Distance(18,0);
+    Plugin.ExtendedLod=true;
+    Distance(29,0);Distance(30,1);Distance(78,2);Distance(180,3);
+    Distance(156,3);Distance(155,2);Distance(66,2);Distance(65,1);Distance(24,1);Distance(23,0);
+    Plugin.ExtendedLod=false;
+    Check(GearDetail.Select(3,float.NaN)==0 && GearDetail.Select(2,float.PositiveInfinity)==0,"missing distance");
+    var eyeRig=Child(dummy,"Head");
+    var jointL=Child(eyeRig,"Eye.L").transform;
+    var jointR=Child(eyeRig,"Eye.R").transform;
+    visor.isVisible=true;
+    var drive=new VisorDrive(testHelmet.transform,eyeRig.transform,actor);
+    jointL.localRotation=Quaternion.AngleAxis(20,Vector3.up);
+    Time.unscaledTime+=.1f;drive.Tick();
+    Check(visor.offsets.Count==1 && visor.offsets[1].z>0,"independent left lens");
+    jointR.localRotation=Quaternion.AngleAxis(35,Vector3.up);
+    Time.unscaledTime+=.1f;drive.Tick();
+    Check(visor.offsets[2].z<0 && visor.offsets[2].z>-.05f,"bounded right lens");
     Plugin.distance2=0;Time.unscaledTime=0;
 }
 foreach(string id in "helmet quad jacket chest rig pack waist hip sleeve pauldron cuff brace thigh tasset shin greave hard soft scuff impact boot glove proximal middle tip thumbbase thumbmid thumbtip plaincap".Split())
@@ -257,6 +302,7 @@ armor.GetComponent<Shell>().Step();hat.GetComponent<Shell>().Step();
 Check(!armor.forceRenderingOff && Parts(root).Length==0,"no third-person shell in camera");
 Check(Debug.errors.Count==0,string.Join(", ",Debug.errors));
 Gallery.Clear();
+Check(!ramp,"contact ramp released");
 var tmp=Directory.CreateTempSubdirectory("noc-models-").FullName;
 try{
     File.Copy(geo,Path.Combine(tmp,"nocturne.geo"));

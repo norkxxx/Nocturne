@@ -10,7 +10,7 @@ def fitGarment():
    v.extend(point.co.copy() for point in obj.vertices)
    f.extend([i+offset for i in poly.vertices] for poly in obj.polygons)
   return BVHTree.FromPolygons(v,f)
- inner=cast(models['chest'][:1])
+ inner=cast(models['chest'][:prismLinerCount]+models['chest'][kapStart:])
  garment=cast(models['jacket'])
  # Sample outermost cloth, including the zipper, darts, patch pockets and welt.
  # Use a broad, smooth local upper envelope to avoid pressing each seam flat.
@@ -24,10 +24,10 @@ def fitGarment():
    a=2*pi*j/N
    r=V((S(a),0,C(a)))
    origin=V((0,y+.031,0))+r*300
-   shell=inner.ray_cast(origin,-r)[3]
+   shell=inner.ray_cast(origin,-r)[3] if distant else 300-inner.ray_cast(V((0,y+.031,0)),r)[3]
    fabric=garment.ray_cast(origin,-r)[3]
    assert shell is not None and fabric is not None
-   g=shell-fabric+3.3
+   g=shell-fabric+(3.3 if distant else 5.2)
    change.append(.5*(g+sqrt(g*g+8)))
   gaps.append(change)
  field=np.array(gaps)
