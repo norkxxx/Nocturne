@@ -18,23 +18,35 @@ namespace UnityEngine {
     public class Object {
         public static implicit operator bool(Object o)=>o!=null && !o.destroyed;
         public bool destroyed;
+        public static void Destroy(GameObject o){o.activeInHierarchy=false;}
         public static T FindObjectOfType<T>()=>Singleton<T>.Instance;
         public Transform transform=new();
         public GameObject gameObject=new();
     }
-    public class Transform {public Vector3 position;}
-    public class GameObject {public bool activeInHierarchy=true;}
+    public class Transform {public Vector3 position; public void SetParent(Transform parent,bool world){}}
+    public class GameObject {
+        public bool activeInHierarchy=true;
+        public Transform transform=new();
+        public GameObject(string name=""){}
+        public T AddComponent<T>() where T:new()=>new T();
+    }
+    public static class AudioListener {public static float volume=1;public static bool pause=false;}
     public class Collider:Object {public bool enabled=true;public Bounds bounds=new();}
     public class Bounds {public Vector3 center;public float SqrDistance(Vector3 p)=>MathF.Pow(Vector3.Distance(center,p),2);}
     public static class Time {public static float time;public static float unscaledTime=>time;}
     public class AudioClip:Object {public float length=9;}
     public class AudioSource:Object {
-        public bool isPlaying;
+        public bool isPlaying,enabled=true,mute,loop,playOnAwake,bypassEffects,bypassReverbZones,isVirtual=false;
+        public int priority;
+        public float pitch,spatialBlend,dopplerLevel;
+        float start;
+        public bool stalled=false;
+        public int timeSamples=>isPlaying && !stalled?(int)((Time.time-start)*24000):0;
         public float volume;
         public int played;
         public AudioClip clip;
         public void Stop()=>isPlaying=false;
-        public void Play(){played++;isPlaying=true;}
+        public void Play(){played++;start=Time.time;isPlaying=true;}
         public void PlayDelayed(float delay)=>Play();
     }
     public record struct Vector3(float x,float y,float z){
@@ -75,17 +87,30 @@ namespace EFT.Game.Spawning {
         public string Name; public BotZone BotZone;
     }
 }
+namespace Diz.Jobs {
+    public delegate void YieldDelegate();
+    public static class JobYieldPriority {
+        public static YieldDelegate General {get;} = () => {};
+        public static YieldDelegate Immediate {get;} = () => {};
+        public static void Priority(YieldDelegate priority) {
+            if (priority != General && priority != Immediate) throw new NotImplementedException("JobYieldPriority.Priority");
+        }
+    }
+}
 namespace EFT {
     public interface IPlayer {string ProfileId {get;}}
+    public class PlayerBody:UnityEngine.Object {}
     public class Player:UnityEngine.Object,IPlayer {
         public bool IsYourPlayer,IsAI;
+        public HealthSystem.ActiveHealthController ActiveHealthController=new();
+        public InventoryLogic.InventoryEquipment Equipment=new();
         public Profile Profile=new();
         public string ProfileId=>Profile.Id;
         public string Location,KillerId;
         public Health HealthController=new();
         public Vector3 Position;
         public ExfiltrationPoint ExfiltrationPoint;
-        public object PlayerBody;
+        public PlayerBody PlayerBody=new();
         public AI AIData;
     }
     public class AI { public BotOwner BotOwner; }
@@ -117,7 +142,18 @@ namespace EFT {
     public enum EPlayerSide {Savage}
     public enum WildSpawnType {pmcBot}
     public enum EBotEnemyCause {initial}
-    public class IBotCreator {}
+    public interface ITokenGetter {CancellationToken GetCancelToken();}
+    public class IBotCreator {
+        public BotSpawner owner;
+        public int attempts, individual;
+        public CancellationToken token;
+        public TaskCompletionSource<Profile> stuck=null;
+        public Task<Profile> GenerateProfile(BotCreationData data,CancellationToken cancel,bool take) {
+            if (!take) throw new Exception("consume profiles");
+            token=cancel;
+            return stuck?.Task??Task.FromResult(owner.data.Profiles[individual++%4]);
+        }
+    }
     public class IBotGame {public BotsController BotsController=new();}
     public class BotsController {public BotSpawner BotSpawner;}
     public class BotSpawnParams {public ShallBeGroupParams ShallBeGroup;}
@@ -127,11 +163,29 @@ namespace EFT {
     public class ObjectsFactory {
         public enum PoolsCategory {Raid}
         public enum AssemblyType {Local}
-        public Task LoadBundlesAndCreatePools(PoolsCategory a, AssemblyType b,string[] paths,object d,object e,CancellationToken cancel)=>Task.CompletedTask;
+        public int Loads;
+        public CancellationToken token;
+        public bool urgent;
+        public TaskCompletionSource stuck=null;
+        public Task LoadBundlesAndCreatePools(PoolsCategory a, AssemblyType b,string[] paths,Diz.Jobs.YieldDelegate yield,object progress,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
+            Diz.Jobs.JobYieldPriority.Priority(yield);
+            token=cancel;
+            urgent=yield==Diz.Jobs.JobYieldPriority.Immediate;
+            Loads++;
+            if(stuck!=null)return stuck.Task;
+            return Task.CompletedTask;
+        }
     }
     public class BotCreationData {
         public List<Profile> Profiles=new();
-        public static Task<BotCreationData> Create(GetProfileDataParams req,IBotCreator creator,int n,BotSpawner sp){
+        public BotCreationData() {}
+        public BotCreationData(GetProfileDataParams req) {}
+        public void AddProfiles(List<Profile> list){Profiles.AddRange(list);}
+        public static Task<BotCreationData> Create(GetProfileDataParams req,IBotCreator creator,int n,ITokenGetter gate){
+            creator.attempts++;
+            creator.token=gate.GetCancelToken();
+            var sp=creator.owner;
             if (n!=4 || !req.group.ShallBeGroup.a || req.group.ShallBeGroup.size!=4) throw new Exception("batch");
             return sp.pending?.Task??Task.FromResult(sp.data);
         }
@@ -139,6 +193,7 @@ namespace EFT {
     public class BotSpawner {
         public BotZone[] _openedZones=[],_allBotZones=[];
         public IBotCreator _botCreator=new();
+        public BotSpawner(){_botCreator.owner=this;}
         public TaskCompletionSource<BotCreationData> pending;
         public BotCreationData data=new();
         public int calls;
@@ -146,7 +201,7 @@ namespace EFT {
         public List<ISpawnPoint> points;
         public CancellationToken GetCancelToken()=>CancellationToken.None;
         public void SpawnBotsInZoneOnPositions(List<ISpawnPoint> p,BotZone z,BotCreationData d,Action<BotOwner> onJoin){
-            if (d!=data || p.Count!=4) throw new Exception("dispatch");
+            if (!d.Profiles.SequenceEqual(data.Profiles) || p.Count!=4) throw new Exception("dispatch");
             points=p;callback=onJoin;calls++;
         }
     }
@@ -232,6 +287,7 @@ namespace Nocturne {
         public void Dispose(){}
     }
     public partial class Plugin:UnityEngine.Object {
+        void RestoreAnnouncements(){if(!broadcast)broadcast=new AudioClip();}
         static Plugin app;
         static Player local;
         static GameWorld world;
@@ -256,5 +312,19 @@ namespace Nocturne {
         void Close(){}
         void ClearDrawings(){}
         bool Cleared=>!protect&&!shirtOn&&!recording&&!before&&retry==0&&operationRetry==0&&modelRetry==0;
+    }
+}
+namespace EFT.UI {
+    public static class ConsoleScreen {
+        public class TestProcessor {
+            public Dictionary<string,Action> Commands = new();
+            public Action RegisterCommand(string name, Action fn, string description) {
+                Commands.Add(name,fn);
+                return () => Commands.Remove(name);
+            }
+        }
+        public static TestProcessor Processor;
+        public static string Last;
+        public static void Log(string message) => Last=message;
     }
 }

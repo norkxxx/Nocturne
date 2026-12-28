@@ -37,6 +37,8 @@ dotnet run -c Release --project MenuTests/MenuTests.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Menu validation failed' }
 dotnet run -c Release --project IconTests/IconTests.csproj -- Assets
 if ($LASTEXITCODE -ne 0) { throw 'Inventory validation failed' }
+dotnet run -c Release --project OutfitTests/OutfitTests.csproj -- Assets
+if ($LASTEXITCODE -ne 0) { throw 'Outfit validation failed' }
 dotnet run -c Release --project RaidTests/RaidTests.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Raid lifecycle validation failed' }
 dotnet run -c Release --project Recovery/Recovery.csproj -- --self-test

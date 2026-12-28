@@ -37,11 +37,16 @@ namespace UnityEngine
         public Vector2 center=>new(x+width/2,y+height/2);
     }
     public record struct Bounds(Vector3 center,Vector3 extents);
-    public record struct Color32(byte r,byte g,byte b,byte a);
+    public record struct Color32(byte r,byte g,byte b,byte a)
+    {public static implicit operator Color(Color32 c)=>new(c.r/255f,c.g/255f,c.b/255f,c.a/255f);}
     public record struct Color(float r,float g,float b,float a)
     {public static Color white=>new(1,1,1,1);public static Color black=>new(0,0,0,1);}
+    public enum FindObjectsSortMode{None}
     public class Object
     {
+        public static Object[] sceneObjects=[];
+        public static T[] FindObjectsByType<T>(FindObjectsSortMode mode) where T:Object=>sceneObjects.OfType<T>().ToArray();
+        public string name="";
         static int next; readonly int id=++next;
         public bool destroyed;
         public int GetInstanceID()=>id;
@@ -58,7 +63,7 @@ namespace UnityEngine
     }
     public class GameObject:Object
     {
-        public bool activeInHierarchy=true;
+        public int layer,scene;public bool activeInHierarchy=true;
         public T AddComponent<T>() where T:new()=>new T();
     }
     public class Component:Object
@@ -67,10 +72,20 @@ namespace UnityEngine
         public Transform transform=new();
         public bool enabled=true;
     }
+    public class SkinnedMeshRenderer:Component{
+        public bool forceRenderingOff;
+        public Transform rootBone; public Transform[] bones=[];
+        public Component parent;
+        public T GetComponentInParent<T>() where T:class=>parent as T;
+    }
     public class MonoBehaviour:Component{}
     public class Camera:Component
     {
+        public int cullingMask=-1; public static Camera main;
         public bool isActiveAndEnabled=true;
+        public ThermalVision local;
+        public NightVision lowLight;
+        public T GetComponent<T>() where T:class=>local as T??lowLight as T;
         public Matrix4x4 projectionMatrix=new(1.6f);
         public float nearClipPlane=.1f;
         public Vector3 WorldToViewportPoint(Vector3 v)=>new(.5f+v.x/v.z*.8f*Screen.height/Screen.width,.5f+v.y/v.z*.8f,v.z);
@@ -78,7 +93,7 @@ namespace UnityEngine
     public static class Screen{public static int height=1080,width=1920;}
     public static class Time{public static int frameCount;public static float unscaledDeltaTime=1f/60,unscaledTime;}
     public enum QueryTriggerInteraction{Ignore}
-    public class PhysicMaterial:Object{public string name="";}
+    public class PhysicMaterial:Object{}
     public class Collider:Component
     {
         public Bounds bounds;
@@ -112,12 +127,21 @@ namespace UnityEngine
         public static bool supportsAsyncGPUReadback,alpha=true;
         public static bool SupportsTextureFormat(TextureFormat f)=>alpha;
     }
-    public class Texture2D:Object
+    public static class Debug{public static void LogWarning(string message)=>Console.WriteLine(message);}
+    public class Texture:Object{public int width,height;}
+    public class Texture2D:Texture
     {
         public static Texture2D whiteTexture=new(1,1,TextureFormat.RGBA32,false,true);
-        public TextureWrapMode wrapMode; public FilterMode filterMode; public string name;
+        public TextureWrapMode wrapMode; public FilterMode filterMode;
         public byte[] pixels;
-        public Texture2D(int w,int h,TextureFormat fmt,bool mip,bool linear){pixels=new byte[w*h*(fmt==TextureFormat.Alpha8?1:4)];}
+        public Color32[] lookup;
+        public void SetPixels32(Color32[] set)=>lookup=set.ToArray();
+        public Color32[] GetPixels32()=>lookup;
+        public void ReadPixels(Rect area,int x,int y,bool mip){
+            var original=RenderTexture.active.source as Texture2D;
+            lookup=original.lookup.ToArray();
+        }
+        public Texture2D(int w,int h,TextureFormat fmt,bool mip,bool linear){width=w;height=h;pixels=new byte[w*h*(fmt==TextureFormat.Alpha8?1:4)];}
         public void LoadRawTextureData(byte[] data)=>data.CopyTo(pixels,0);
         public void Apply(bool a,bool b){}
     }
@@ -145,14 +169,15 @@ namespace UnityEngine
     }
     public enum RenderTextureFormat{ARGB32}
     public enum RenderTextureReadWrite{Linear}
-    public class RenderTexture:Object
+    public class RenderTexture:Texture
     {
+        public Texture source;
         public static int held;
-        public static RenderTexture active;
+        public static RenderTexture active; public int antiAliasing=1;
         public static RenderTexture GetTemporary(int w,int h,int d,RenderTextureFormat f,RenderTextureReadWrite mode){held++;return new();}
         public static void ReleaseTemporary(RenderTexture t){held--;}
     }
-    public static class Graphics{public static void Blit(RenderTexture a,RenderTexture b){}}
+    public static class Graphics{public static void Blit(Texture a,RenderTexture b){b.source=a;}}
 }
 namespace UnityEngine.Rendering
 {
@@ -177,6 +202,14 @@ namespace BSG.CameraEffects
         public float Intensity=1.2f,NoiseIntensity=.23f,MaskSize=.7f;
         public Color Color=new(.1f,1,.1f,1);
         public bool On=true;
+        public bool InProcessSwitching;
+        public float NoiseScale;
+        public Texture Mask;
+        public Texture anvis;
+        public int switches;
+        public void SetMask(EFT.InventoryLogic.NightVisionComponent.EMask id){Mask=anvis;}
+        public void Switch(bool on){On=on;switches++;}
+        public void FastForwardSwitch()=>InProcessSwitching=false;
         public void ApplySettings(){}
     }
 }
@@ -186,7 +219,13 @@ namespace EFT.CameraControl
     {
         public static CameraManager Instance=new();
         public Camera Camera=new();
-        public NightVision NightVision=new();
+        public NightVision NightVision=new(){On=false};
+        public ThermalVision ThermalVision;
+        public CameraManager(){
+            Camera.lowLight=NightVision;
+            NightVision.gameObject=Camera.gameObject;
+            ThermalVision=Camera.local=new ThermalVision{gameObject=Camera.gameObject};
+        }
     }
 }
 namespace EFT.Ballistics
@@ -197,8 +236,19 @@ namespace EFT.Ballistics
 }
 namespace EFT
 {
-    public class Bones:Component { public List<BodyPartCollider> BodyPartColliders=new(); }
+    public class PlayerBones:Component { public T GetComponentInParent<T>() where T:class=>null; public List<BodyPartCollider> BodyPartColliders=new(); }
     public class Health {public bool IsAlive=true;}
-    public class Player:Component {public Health HealthController=new();public bool IsYourPlayer;public Bones PlayerBones=new();public Vector3 Position;}
-    public class GameWorld {public List<Player> AllAlivePlayersList=new();}
+    public class Profile{public InventoryLogic.Inventory Inventory=new();}
+    public class Player:Component {
+        public Profile Profile;
+        public InventoryLogic.Inventory PlayerBody;
+        public InventoryLogic.Equipment Equipment=new();
+        public Observer ThermalVisionObserver=new(),NightVisionObserver=new();
+        public EPointOfView PointOfView;
+        public int physical;
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public void ToggleGoggles(){physical++;}
+        public bool IsInventoryOpened; public GameWorld GameWorld;
+        public Health HealthController=new();public bool IsYourPlayer;public PlayerBones PlayerBones=new();public Vector3 Position;}
+    public class GameWorld:MonoBehaviour {public Player MainPlayer;public List<Player> AllAlivePlayersList=new();}
 }

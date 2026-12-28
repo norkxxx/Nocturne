@@ -25,6 +25,7 @@ for side in [-1,1]:
         [(0,-74,70),(8,-75,74),(17,-75,72),(31,-79,63),(35,-74,46)],
         [(0,-89,62),(7,-89,65),(16,-88,63),(23,-88,56),(27,-84,44)]]
   edgegrid(ribs,15,1,.91,False)
+  relief(ribs,2,3,2,3)
   edgegrid([[row[0],tuple(line(row[0],row[1],.73)+V((0,0,.4)))] for row in ribs],3,0,.22)
   for k in (1,2,3,4):
    cord([row[k] for row in ribs],.80,6 if k in (1,3) else 3,6)
@@ -132,6 +133,11 @@ flat=[(-28,185,118),(28,185,118),(32,176,117),(33,151,115),(23,117,111),(15,113,
 skin([(x*1.08,156+1.12*(y-156),z+k) for k in (-19,-.2) for x,y,z in knee],len(knee),2,2.1,1)
 skin([(x,y,z-15) for x,y,z in knee]+knee+flat,len(knee),1,.89,False)
 cord(flat,.79,6,6,True)
+# Articulated knee strike tile with inset channels and return under the rim.
+with frame(0,152,115,pitch=-6):
+ pillow(0,0,0,48,53,6,0,10,2,False)
+ for y in (-13,-4,5,14):
+  drawcord([(-19,y+1,3),(-7,y-3,3.56),(0,y-3.5,3.72),(7,y-3,3.56),(19,y+1,3)],1.45,3)
 cord(knee,.9,3,5,True)
 for j in (0,1,2,4,7,9):cord([knee[j],flat[j]],.81,6)
 for s in [-1,1]:
@@ -149,6 +155,7 @@ for s in [-1,1]:
      [(0,-178,76),(7,-178,82),(17,-178,78),(36,-171,61),(46,-168,44),(51,-160,25)],
      [(0,-184,72),(7,-184,78),(16,-184,75),(32,-181,60),(39,-174,47),(45,-169,27)]]
   edgegrid(g,12,1,1,False)
+  for k in range(1,len(g)-2):relief(g,k,k+1,1,2)
   # Recess down centre and stepped flanges.
   edgegrid([[row[0],(row[1][0]-2,row[1][1],row[1][2]-2)] for row in g],4,0,.2)
   for k in (1,2,4):cord([row[k] for row in g],.84,6 if k==2 else 3,5)

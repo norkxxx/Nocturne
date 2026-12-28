@@ -4,13 +4,15 @@ Requires .NET 10 SDK. No dependencies on game binaries. Does not emulate animati
 from pathlib import Path
 import tempfile,subprocess
 root=Path(__file__).resolve().parents[1]
-c=(root/'Client/Tailor.cs').read_text(encoding="utf-8")
-part=c[c.index('        internal static int Limb('):c.index('    [DefaultExecutionOrder')]
+c=(root/'Client/Fit.cs').read_text(encoding="utf-8")
+part=c[c.index('        internal static int Limb('):c.rindex('}')] # exclude namespace
 model=r"""
 using System;
 record struct Vector3(float x, float y, float z)
 {
     internal static Vector3 right=new(1,0,0), up=new(0,1,0), forward=new(0,0,1);
+    internal float magnitude=>MathF.Sqrt(sqrMagnitude);
+    internal Vector3 normalized=>this*(1/magnitude);
     internal float sqrMagnitude => Dot(this,this);
     internal static float Dot(Vector3 a,Vector3 b) => a.x*b.x+a.y*b.y+a.z*b.z;
     internal static Vector3 ProjectOnPlane(Vector3 a,Vector3 b) => a-b*Dot(a,b);
@@ -35,6 +37,7 @@ static class Mathf
 }
 record Transform(Vector3 position)
 {
+    public static implicit operator bool(Transform t)=>t!=null;
     internal Vector3 TransformPoint(Vector3 v)=>v+position;
     internal Vector3 InverseTransformPoint(Vector3 v)=>v-position;
     internal Vector3 TransformVector(Vector3 v)=>v;
@@ -54,8 +57,15 @@ static class Gallery
     internal static GameObject Add(string key,Transform parent,Vector3 pos,Quaternion rot,Vector3 scale,int layer)
        =>new(key,rot,scale);
 }
+record Pose(Vector3 Center,Quaternion Rotation=default,Quaternion HipRotation=default);
+class JointMap {internal Transform Get(string key)=>null;}
 static class Fit
 {
+    internal static GameObject FromCapsule(int zone,CapsuleCollider c,Vector3 joint,Quaternion rotation,bool gear,int layer){
+        string key=(Left(zone)?"Left":"Right")+(zone<8?"UpperArm":zone<10?"Forearm":zone<12?"Thigh":"Calf");
+        var actor=new PlayerBody(new Bones(new[]{new Bone(key,c)}));
+        return Piece(actor,new JointMap(),new Pose(joint,rotation,rotation),zone,gear,layer);
+    }
 """
 tests=r"""
 class Program
@@ -87,11 +97,12 @@ class Program
             {
                 var joint=axes[d]*sign;
                 var c=new CapsuleCollider(d,radii[i],heights[i],new(new()));
-                var part=Fit.Wrap(zone,c,joint,default,gear,7);
+                var part=Fit.FromCapsule(zone,c,joint,default,gear,7);
                 Check(part.key==(gear?(side==0 && i==0?"plaincap":guard[i]):cloth[i]),"wrong mesh");
                 Check(part.rotation.Up==joint,"upside down");
                 Check(Math.Abs(Vector3.Dot(joint,part.rotation.Face))<.0001f,"non-orthogonal");
-                Check(part.scale==new Vector3(side==0?-1:1,1,1),"metric scaling");
+                float width=i==0?(gear?1.115f:1.04f):(gear?1.035f:1f);
+                Check(part.scale==new Vector3(side==0?-width:width,i==0&&gear?1.035f:1,width),"metric scaling");
                 if(d==1)Check(side==0?part.rotation.Face.x<0:part.rotation.Face.x>0,"side");
             }
             if(i%2==1)
@@ -103,13 +114,13 @@ class Program
                 var body=new PlayerBody(new Bones(new[]{new Bone((side==0?"Right":"Left")+names[i-1],wrong),new Bone(hand+names[i-1],parent)}));
                 var end=Fit.Proximal(body,zone,child,Vector3.up);
                 Check(end.z>-.18f && end.y==0,"bad proximal joint");
-                var part=Fit.Wrap(zone,child,end,default,true,7);
+                var part=Fit.FromCapsule(zone,child,end,default,true,7);
                 Check(part.rotation.Up==-Vector3.up,"bent limb flipped");
             }
         }
         Check(Fit.Limb("Head")==-1,"unrelated colliders");
-        Check(Fit.Wrap(5,null,default,default,true,0)==null,"null capsule");
-        Check(Fit.Wrap(5,new CapsuleCollider(1,0,.4f,null),default,default,true,0)==null,"invalid capsule");
+        Check(Fit.FromCapsule(5,null,default,default,true,0)==null,"null capsule");
+        Check(Fit.FromCapsule(5,new CapsuleCollider(1,0,.4f,null),default,default,true,0)==null,"invalid capsule");
         for (int mask=0;mask<16;mask++)
         {
             bool first=(mask&8)!=0,top=(mask&1)!=0,lower=(mask&2)!=0,armor=(mask&4)!=0;

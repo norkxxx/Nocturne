@@ -30,6 +30,7 @@ namespace Nocturne
             if (item.Components != null)
                 foreach (var c in item.Components)
                 {
+                    if (c is ThermalVisionComponent heat) return heat.Togglable?.On != false;
                     if (c is NightVisionComponent night) return night.Togglable?.On != false;
                     if (c is TogglableComponent t) return t.On;
                 }
@@ -48,7 +49,7 @@ namespace Nocturne
                     if (opticVisible) ReleaseOptic();
                     return;
                 }
-                if (!donorSocket)
+                if (!donorSocket && now >= scanOptic)
                 {
                     foreach (var t in GetComponentsInChildren<Transform>(true))
                         if (string.Equals(t.name, "mod_nvg", StringComparison.OrdinalIgnoreCase))
@@ -56,12 +57,6 @@ namespace Nocturne
                             donorSocket = t;
                             break;
                         }
-                    if (!donorSocket)
-                    {
-                        ReleaseOptic();
-                        nextOptic = now + 1;
-                        return;
-                    }
                 }
                 if (!optic)
                     optic = Gallery.Add("quad", helmetRoot, Socket, Quaternion.identity, Vector3.one, layer);
@@ -74,10 +69,11 @@ namespace Nocturne
                 for (int i = replacedOptics.Count - 1; i >= 0; --i)
                 {
                     var r = replacedOptics[i];
-                    if (r && r.transform.IsChildOf(donorSocket)) continue;
+                    if (r && donorSocket && r.transform.IsChildOf(donorSocket)) continue;
                     if (r) r.forceRenderingOff = false;
                     replacedOptics.RemoveAt(i);
                 }
+                if (!donorSocket) return;
                 foreach (var r in donorSocket.GetComponentsInChildren<Renderer>(true))
                 {
                     if (!r || r.forceRenderingOff || r.transform.IsChildOf(helmetRoot) ||

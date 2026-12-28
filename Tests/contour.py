@@ -1,5 +1,6 @@
 """Verify the Q4 Thermal silhouette and eight landmarks against the approved drawing.
 Requires NumPy. The reference stage is the same one used for the studio proof.
+The default snapshot is Forge Solo. Use --drape for the 0.5.0 snapshot.
 Pass another .stage file as the first argument to inspect an alternate camera.
 """
 from pathlib import Path
@@ -79,6 +80,9 @@ def sketch_edges():
  return np.array(ref)
 
 if __name__=="__main__":
+ drape='--drape' in sys.argv
+ if drape:sys.argv.remove('--drape')
+ version='0.5.0' if drape else 'Forge Solo'
  if '--reference' in sys.argv:
   sys.argv.remove('--reference')
   samples=np.loadtxt(GUIDE/'Samples.csv',delimiter=',',skiprows=1)
@@ -94,11 +98,19 @@ if __name__=="__main__":
  b=outlines(*d)
  c=pins(*d)
  if len(sys.argv)==1:
-  assert np.max(abs(t[:,7:9]-b))<.0001 and np.max(abs(m[:,4:6]-c))<.0001
+  expected=np.vstack((t[:,7:9],m[:,4:6])) if drape else np.loadtxt(GUIDE/'ForgeSolo.csv',delimiter=',')
+  assert expected.shape==(120,2)
+  assert np.max(abs(expected-np.vstack((b,c))))<.0001
+  # The snapshot checks reproducibility. Also enforce fit against the original drawing.
+  if not drape:
+   for part in (0,1):
+    j=t[:,0]==part
+    assert np.abs(t[j,3:5]-b[j]).mean()<2.0
+   assert np.linalg.norm(c-m[:,:2],axis=1).max()<2.0
  for k,label in enumerate(('Helmet','Boots')):
   j=t[:,0]==k
   a=np.abs(t[j,5:7]-t[j,3:5]);v=np.abs(b[j]-t[j,3:5])
-  print(f"{label} per-edge MAE in px, {v.size} samples. Bias {a.mean():.2f}, 0.5.0 {v.mean():.2f}, max {v.max():.2f}")
+  print(f"{label} per-edge MAE in px, {v.size} samples. Bias {a.mean():.2f}, {version} {v.mean():.2f}, max {v.max():.2f}")
  for j,label in [(slice(0,5),'Rig eyelets'),(slice(5,8),'Sternum')]:
   a,v=[np.linalg.norm((x-m[:,:2])[j],axis=1) for x in [m[:,2:4],c]]
-  print(f"{label} mean Euclidean error in px, {len(a)} samples. Bias {a.mean():.2f}, 0.5.0 {v.mean():.2f}, max {v.max():.2f}")
+  print(f"{label} mean Euclidean error in px, {len(a)} samples. Bias {a.mean():.2f}, {version} {v.mean():.2f}, max {v.max():.2f}")

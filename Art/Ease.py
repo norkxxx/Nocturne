@@ -55,6 +55,8 @@ def fitGarment():
    ix=int(h)
    def sample(j):return field[j,k]*(1-(angle-k))+field[j,(k+1)%N]*(angle-k)
    r=sample(ix)*(1-(h-ix))+sample(ix+1)*(h-ix)
+   # Leave room underneath both armholes for the raised seam next to the front return.
+   r+=2.6*exp(-((y-68)/26)**2-((z-24)/28)**2)*ease01((abs(x)-130)/38)
    shrink=(r+3.9*exp(-((y-112)/19)**2-((x)/34)**2)*max(0,-z/125))*ease01((160-y)/38)*ease01((y+250)/30)
    pt.co.x-=x*shrink/n;pt.co.z-=z*shrink/n
   obj.update()

@@ -12,19 +12,40 @@ namespace Nocturne
 {
     [BepInPlugin("nork.nocturne.client", "NOCTURNE", "1.0.0")]
     [BepInDependency("com.SPT.core", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(SessionPolicy.Core, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(SessionPolicy.Headless, BepInDependency.DependencyFlags.SoftDependency)]
     public partial class Plugin : BaseUnityPlugin
     {
         static Plugin app;
         readonly Harmony patches = new Harmony("nork.nocturne.client");
         static Player local;
         static GameWorld world;
-        ConfigEntry<bool> god, thermal, wear, manual;
+        ConfigEntry<bool> god, thermal, irFusion, wear, manual, q4PreferAlt, reverseRamp;
+        partial void RefreshQ4Caption(Desk d)
+        {
+            SelectShortcut();
+            d.Shortcut=modeModifier==KeyCode.None?d.L("Ctrl+N и Alt+N заняты в EFT|Ctrl+N and Alt+N are assigned in EFT"):
+                (modeModifier==KeyCode.LeftAlt?"Left Alt + N":"Left Ctrl + N")+
+                d.L("     /     ПНВ ↔ Тепловизор    ·    Очки опущены|     /     Night vision ↔ Thermal    ·    Goggles down");
+        }
+        bool ModeInputAllowed()
+        {
+            if(desk!=null || editing!=null || !Application.isFocused ||
+               (Cursor.visible && Cursor.lockState==CursorLockMode.None))return false;
+            var ui=EFT.UI.PreloaderUI.Instantiated?EFT.UI.PreloaderUI.Instance:null;
+            return !ui || !ui.Console || !ui.Console.IsConsoleVisible;
+        }
         ConfigEntry<float> range;
-        ConfigEntry<int> rayBudget;
+        ConfigEntry<int> rayBudget, thermalFloor;
         readonly Fusion fusion = new Fusion();
         bool before;
         float retry, modelRetry, operationRetry;
-        static bool Active => app && app.enabled && local && local.IsYourPlayer;
+        internal static float DistanceSquared(PlayerBody body)
+        {
+            if (!Active || !body || body==local.PlayerBody || !SquadBody(body)) return 0;
+            return (body.transform.position-local.Position).sqrMagnitude;
+        }
+        static bool Active => app && app.solo && app.enabled && local && local.IsYourPlayer;
         static bool God => Active && app.god.Value;
         static bool Top => Active && app.suitBonus.Value && Outfit(EBodyModelPart.Body, 82);
         static bool Legs => Active && app.suitBonus.Value && Outfit(EBodyModelPart.Feet, 83);
@@ -34,30 +55,125 @@ namespace Nocturne
         static bool Outfit(EBodyModelPart zone, int id) => local.Profile?.Customization != null &&
             local.Profile.Customization.TryGetValue(zone, out var c) && c.ToString() == (id == 82 ? shirt : pants);
         static bool OurHealth(ActiveHealthController h) => Active && ReferenceEquals(h, local.ActiveHealthController);
+        bool solo;
+        bool checkAccess;
+        System.Threading.Tasks.Task<string> pendingAccess;
+        float deadline;
+
+        static bool NetworkClient(out bool headless)
+        {
+            // Soft dependencies order installed plugins. Check assemblies too, including
+            // a plugin that was loaded but failed before BepInEx recorded its GUID.
+            var ids = Chainloader.PluginInfos.Keys.Concat(
+                AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name)).ToArray();
+            headless = Application.isBatchMode || ids.Any(SessionPolicy.IsHeadless);
+            return headless || ids.Any(SessionPolicy.IsFika);
+        }
+
         void Awake()
         {
-            if (Chainloader.PluginInfos.Keys.Any(x => x.IndexOf("fika", StringComparison.OrdinalIgnoreCase) >= 0))
+            bool locked = NetworkClient(out bool headless);
+            if (headless)
             {
-                Logger.LogWarning("NOCTURNE requires a standalone SPT raid.");
+                Logger.LogInfo("NOC / Headless: no client hooks");
                 enabled = false;
                 return;
             }
             app = this;
-            twisted = Config.Bind("NOCTURNE", "Twisted Weapmod", false, "Ебанутые модификации. ПКМ по собственному оружию.");
+            InstallVisuals();
+            checkAccess = !locked;
+            if (locked) Logger.LogInfo("NOC / Fika: visuals only, solo controls locked");
+        }
+
+        void InstallVisuals()
+        {
+            Hook(typeof(PlayerBody.SlotView), "CreateAndParent", nameof(Dress), true);
+            Hook(typeof(EFT.AssetsManager.AssetPoolObject), "OnGetFromPool", nameof(Reuse));
+            try
+            {
+                Gallery.Load(Media("nocturne.geo"));
+                Logger.LogInfo(Gallery.Report);
+            }
+            catch (Exception e) { Gallery.Clear(); Logger.LogWarning("NOC / using built-in gear models: " + e.Message); }
+            try
+            {
+                Gallery.LoadTag(Media("black-clearance.png"));
+            }
+            catch (Exception e) { Logger.LogWarning("NOC tag image " + e.Message); }
+            Hook(typeof(EFT.UI.ItemSpecificationPanel), "Show", nameof(ShowBadge), true);
+            Hook(typeof(EFT.UI.WeaponModding.ModdingScreenSlotView), "Show", nameof(InspectPin));
+            Hook(typeof(EFT.UI.WeaponModding.WeaponPreview), "PositionGameObject", nameof(InspectReady), true);
+            Hook(typeof(EFT.UI.WeaponModding.WeaponPreview), "SetupItemPreview", nameof(SetupPack), true);
+            Hook(typeof(EFT.UI.WeaponModding.WeaponPreview), "Hide", nameof(ClosePack));
+            Hook(typeof(EFT.UI.WeaponModding.ModdingScreenSlotView), "Show", nameof(ShroudHint), true);
+            Hook(typeof(ObjectsFactory), "CreateCleanLootPrefab", nameof(Inspect), true);
+            Hook(typeof(ObjectsFactory), "CreateLootPrefab", nameof(Inspect), true);
+            Hook(typeof(ItemIconCreator), "GetItemIcon", nameof(Icon));
+            Hook(typeof(ClothingIconCreator), "GetIcon", nameof(UniformIcon));
+            Hook(typeof(PlayerBody), "OnSlotViewChanged", nameof(Refit), true);
+            Hook(typeof(PlayerBody), "UpdatePlayerRenders", nameof(Refit), true);
+            Hook(typeof(PlayerBody), "SetSkin", nameof(Refit), true);
+            Hook(typeof(PlayerBody), "Dispose", nameof(Undress));
+        }
+
+        // Poll on the Unity thread. Until a positive response, no game-state patch,
+        // command, shortcut, cheat binding or squad timer has been registered.
+        void CheckAccess()
+        {
+            if (!checkAccess) return;
+            try
+            {
+                if (pendingAccess == null)
+                {
+                    if (NetworkClient(out _)) { checkAccess = false; return; }
+                    pendingAccess = PostNocturne("/nocturne/access", "{}")
+                        ?? throw new InvalidOperationException("No policy task");
+                    deadline = Time.realtimeSinceStartup + 20f;
+                }
+                if (!pendingAccess.IsCompleted && Time.realtimeSinceStartup < deadline) return;
+                checkAccess = false;
+                if (!pendingAccess.IsCompleted) throw new TimeoutException("No policy reply");
+                var reply = pendingAccess.GetAwaiter().GetResult();
+                pendingAccess = null;
+                if (!SessionPolicy.Permit(NetworkClient(out _), reply))
+                {
+                    Logger.LogWarning("NOC / Server locked or outdated. Visuals only.");
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                checkAccess = false;
+                Logger.LogWarning("NOC / Access unavailable. Visuals only. " + e.GetBaseException().Message);
+                return;
+            }
+            InstallSolo();
+            solo = true;
+        }
+
+        void InstallSolo()
+        {
+            twisted = Config.Bind("Solo", "Twisted Weapmod", false, "Ебанутые модификации. ПКМ по собственному оружию.");
             Hook(typeof(EFT.UI.ItemUiContext), "ShowContextMenu", nameof(Menu), true);
             Hook(typeof(EFT.UI.InventoryScreen), "Close", nameof(Shut));
             Hook(typeof(Player.FirearmController), "InitiateShot", nameof(Round));
             Hook(typeof(Player.FirearmController), "InitiateShot", nameof(Salvo), true);
             BenchHooks();
             NativeHooks();
-            god = Config.Bind("NOCTURNE", "God mode", true, "Неуязвимость персонажа. Вес, питание и выносливость включаются отдельно.");
-            wear = Config.Bind("NOCTURNE", "Slow gear wear", true, "Применять установленную долю износа экипировки N.O.C.");
+            PickerHooks();
+            InitFit();
+            god = Config.Bind("Solo", "God mode", false, "Неуязвимость персонажа. Вес, питание и выносливость включаются отдельно.");
+            wear = Config.Bind("Solo", "Slow gear wear", false, "Применять установленную долю износа экипировки N.O.C.");
+            q4PreferAlt = Config.Bind("Q4", "Prefer Alt", false, "Смена режима Q4. Выкл. — левый Ctrl+N, вкл. — левый Alt+N. Занятое сочетание EFT пропускается. / Prefer Left Alt+N over Left Ctrl+N. Skip occupied EFT bindings.");
             thermal = Config.Bind("Q4", "Fusion", true, "Подсветка тепла и дальномер при опущенном Q4");
+            irFusion = Config.Bind("Q4", "IR fusion", true, "При включённом Fusion показывать монохромное ПНВ с ИК-лучами и подсветкой видимых целей. Выкл. — штатная термография WhiteHot. / Use a monochrome night sensor with visible signatures and IR beams. Off selects native WhiteHot.");
             range = Config.Bind("Q4", "Distance", 1200f, new ConfigDescription("Предел в метрах", new AcceptableValueRange<float>(25, 2500)));
+            thermalFloor=Config.Bind("Q4","Thermal floor",38,new ConfigDescription("Яркость холодного фона Q4 (из 255) / Cold background level out of 255",new AcceptableValueRange<int>(12,84)));
+            reverseRamp = Config.Bind("Q4", "Reverse thermal ramp", true, "Инверсия исходной палитры EFT для тёмного фона / Reverse the native thermal LUT");
             manual = Config.Bind("Q4", "Adaptive gain", true, "Автоподстройка яркости");
             rayBudget = Config.Bind("Q4", "Ray budget", 960, new ConfigDescription("Максимум лучей Q4 на кадр. При большом числе целей уменьшается детализация силуэта.", new AcceptableValueRange<int>(128, 4096)));
-            Hook(typeof(PlayerBody.SlotView), "CreateAndParent", nameof(Dress), true);
-            Hook(typeof(EFT.AssetsManager.AssetPoolObject), "OnGetFromPool", nameof(Reuse));
+            squadGuard=Config.Bind("NOC","Salvo guard",true,"Защита бойцов от залпа в исправные секции N-01 и N-02. Только отряд NOC. / Squad armor protection.");
+            armorLog=Config.Bind("NOC","Armor log",true,"Показатели брони и урона первых попаданий по группе NOC. / Log native armor and health damage.");
             Configure();
             InitDesk();
             recordPerformance=Config.Bind("Performance","Raid reports",true,"Локальная статистика рейдов. Изменения со следующего входа. / Local raid reports from next raid.");
@@ -73,20 +189,10 @@ namespace Nocturne
             Hook(typeof(EFT.UI.ExtractionTimersPanel), "ShowTimer", nameof(ExitList), true);
             Hook(typeof(EFT.UI.BattleTimer.ExitTimerPanel), "UpdateVisitedStatus", nameof(ExitStatus), true);
             Hook(typeof(EFT.UI.BattleTimer.ExitTimerPanel), "OnLocaleUpdatedHandler", nameof(ExitStatus), true);
-            try
-            {
-                Gallery.Load(Media("nocturne.geo"));
-            }
-            catch (Exception e) { Gallery.Clear(); Logger.LogWarning("NOC / using built-in gear models: " + e.Message); }
-            try
-            {
-                Gallery.LoadTag(Media("black-clearance.png"));
-            }
-            catch (Exception e) { Logger.LogWarning("NOC tag image " + e.Message); }
-            Hook(typeof(EFT.UI.ItemSpecificationPanel), "Show", nameof(ShowBadge), true);
-            Hook(typeof(ObjectsFactory), "CreateCleanLootPrefab", nameof(Inspect), true);
-            Hook(typeof(ObjectsFactory), "CreateLootPrefab", nameof(Inspect), true);
-            Hook(typeof(ItemIconCreator), "GetItemIcon", nameof(Icon));
+            InitFitIcons();
+            InitModelNames();
+            InitWardrobe();
+            InitQ4();
             Hook(typeof(Player), "ApplyDamageInfo", nameof(Cloth));
             Hook(typeof(Player), "OnDead", nameof(DeathCredit), true);
             Hook(typeof(BotsController), "Init", nameof(Remember), true);
@@ -97,6 +203,8 @@ namespace Nocturne
             Hook(typeof(Player), "ApplyExplosionDamageToArmor", nameof(Body));
             Hook(typeof(Player), "KillMe", nameof(Body));
             Hook(typeof(ActiveHealthController), "ApplyDamage", nameof(Damage));
+            Hook(typeof(ActiveHealthController), "ApplyDamage", nameof(GuardHit));
+            Hook(typeof(Player), "ProceedDamageThroughArmor", nameof(NativeHit), true);
             Hook(typeof(ActiveHealthController), "Kill", nameof(Kill));
             Hook(typeof(ActiveHealthController), "DestroyBodyPart", nameof(Kill));
             Hook(typeof(ActiveHealthController), "ChangeHealth", nameof(Change));
@@ -105,11 +213,8 @@ namespace Nocturne
             Hook(typeof(PhysicalBase), "UpdateInternalParameters", nameof(Weight));
             Hook(typeof(ArmorComponent), "GetBothColliders", nameof(AdaptBody), true);
             Hook(typeof(ArmorComponent), "GetBothArmorPlates", nameof(AdaptPlates), true);
-            Hook(typeof(PlayerBody), "UpdatePlayerRenders", nameof(Refit), true);
-            Hook(typeof(PlayerBody), "SetSkin", nameof(Refit), true);
-            Hook(typeof(PlayerBody), "Dispose", nameof(Undress));
             Hook(typeof(ArmorComponent), "ApplyDurabilityDamage", nameof(Wear));
-            Logger.LogInfo("NOCTURNE 1.0.0 · " + panelKey.Value + " / F12");
+            Logger.LogInfo("NOCTURNE 1.0.0 · forge-solo · " + panelKey.Value + " / F12");
         }
         void Hook(Type t, string name, string method, bool post = false)
         {
@@ -182,21 +287,36 @@ namespace Nocturne
         }
         void LateUpdate()
         {
+            if (!solo) { CheckAccess(); ExpireAtlas(); return; }
+            BindDispatch();
+            // Keep the raid timer independent of the wardrobe and workbench update paths.
+            if (Time.unscaledTime >= operationRetry)
+            {
+                try
+                {
+                    CheckRaidStart();
+                    TickOperation();
+                }
+                catch (Exception e)
+                {
+                    operationRetry = Time.unscaledTime + 2;
+                    if (mission != null && !mission.spawned)
+                    {
+                        mission.wait = "Tick / " + e.Message;
+                        Trace(mission, mission.wait);
+                    }
+                    Logger.LogError(e);
+                }
+            }
             RunDesk();
+            TickKit();
             TrackFrame();
             SyncClothes();
             CheckHandoff();
+            TickPicker();
+            TickFit();
+            try{TickModels();}catch(Exception e){CloseModelPanel();Logger.LogWarning("Twisted / naming panel "+e.Message);}
             ExpireAtlas();
-            try
-            {
-                if (Time.unscaledTime >= operationRetry)
-                    TickOperation();
-            }
-            catch (Exception e)
-            {
-                operationRetry = Time.unscaledTime + 2;
-                Logger.LogError(e);
-            }
             if (editing != null && Input.GetKeyDown(KeyCode.Escape))
                 Close();
             if (Active && Time.unscaledTime >= modelRetry)
@@ -205,10 +325,10 @@ namespace Nocturne
                     Model();
                 }
                 catch (Exception e) { ClearModel(); Logger.LogWarning(e); modelRetry = Time.unscaledTime + 3; }
+            TickQ4();
             if (!Active || local.HealthController?.IsAlive != true)
             {
                 protect = shirtOn = false;
-                fusion.Reset();
                 return;
             }
             try
@@ -216,22 +336,10 @@ namespace Nocturne
                 Sustain();
             }
             catch (Exception e) { if (Time.unscaledTime >= retry) { Logger.LogError(e); retry = Time.unscaledTime + 3; } }
-            if (Time.unscaledTime < retry)
-                { fusion.Reset(); return; }
-            try
-            {
-                var vision = local.NightVisionObserver?.Component;
-                if (!thermal.Value || vision?.Togglable?.On != true || vision.Item?.StringTemplateId != Kit.Thermal || local.IsInventoryOpened)
-                {
-                    fusion.Reset();
-                    return;
-                }
-                fusion.Scan(world, local, range.Value, manual.Value, NextBudget(), intensity.Value, sensitivity.Value);
-            }
-            catch (Exception e) { retry = Time.unscaledTime + 3; fusion.Reset(); Logger.LogError(e); }
         }
         void OnGUI()
         {
+            if (!solo) return;
             if (desk != null) { RenderDesk(); return; }
             if (editing != null)
             {
@@ -243,13 +351,26 @@ namespace Nocturne
                 catch (Exception e) { GUI.matrix = Matrix4x4.identity; GUI.color = Color.white; GUI.depth = 0; Close(); Logger.LogError(e); }
             }
             if (Active && Event.current.type == EventType.Repaint) DrawLens();
-            if (Active && Event.current.type == EventType.Repaint)
-                fusion.Draw();
+            if (Event.current.type == EventType.Repaint && fusion.Running)fusion.Draw();
         }
         void OnDestroy()
         {
             if (app != this)
                 return;
+            if (solo) CloseSolo();
+            ClearIcons();
+            Gallery.Clear();
+            app = null;
+            world = null;
+            local = null;
+            patches.UnpatchSelf();
+            fusion.Dispose();
+        }
+        void CloseSolo()
+        {
+            UnbindDispatch();
+            Guard(CloseModelPanel);
+            Guard(ShutdownFit);
             Guard(HideDesk);
             Guard(EndOperationRecord);
             Guard(EndRun);
@@ -268,16 +389,9 @@ namespace Nocturne
             if (horn)
                 Destroy(horn.gameObject);
             if (pa)
-                Destroy(pa);
+                Destroy(pa.gameObject);
             ResetBuild();
             FreeBench();
-            ClearIcons();
-            Gallery.Clear();
-            app = null;
-            world = null;
-            local = null;
-            patches.UnpatchSelf();
-            fusion.Dispose();
         }
     }
 }

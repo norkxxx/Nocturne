@@ -30,6 +30,8 @@ namespace Nocturne
         }
         void PanelAction(ActionId action){
             switch(action){
+                case ActionId.GiveKit:GiveKit();break;
+                case ActionId.VerifyClothes:VerifyClothes();break;
                 case ActionId.Report:ExportReport();break;
                 case ActionId.Close:HideDesk();break;
                 case ActionId.Tab:case ActionId.Flip:SwitchPage();break;

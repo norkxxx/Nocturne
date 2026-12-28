@@ -53,7 +53,10 @@ public class Check(SPTarkov.Server.Core.Services.Locales.LocaleService languages
             }
             var original = Mount.Socket(items["5b4329f05acfc47a86086aa1"].Properties)!.Filter!;
             var socket = Mount.Socket(items[Kit.Id(1)].Properties)!.Filter!;
-            Require(!original.Contains(Kit.Thermal) && socket.Contains(Kit.Thermal) && original.IsSubsetOf(socket), "socket isolation");
+            Require(!original.Contains(Kit.Thermal) && socket.SetEquals([Mount.Tatm, Mount.Gpnvg, Kit.Thermal]) && items[Kit.Id(1)].Properties!.Slots!.Count()==6, "socket isolation");
+            var q4=items[Kit.Thermal];
+            Require(q4.Parent==items[Mount.ThermalBase].Parent && q4.Properties?.RampPalette=="WhiteHot" &&
+                q4.Properties.IsPixelated==false && q4.Properties.IsNoisy==false, "Q4 WhiteHot thermal template");
             Require(items[Kit.Id(1)].Properties!.BlocksFaceCover == false, "face");
             Require(items[Kit.Id(3)].Properties!.BlocksArmorVest == false, "vest");
             var pack = items[Kit.Id(4)].Properties!.Grids!.Single().Properties!;
@@ -122,7 +125,7 @@ public class Check(SPTarkov.Server.Core.Services.Locales.LocaleService languages
                 }
                 log.Info($"[NOCTURNE] RU/EN descriptions {passed}/100.");
             }
-            log.Info($"[NOCTURNE] {count} of 399 database assertions OK. Rig {rig}, pack 120, separate Q4.");
+            log.Info($"[NOCTURNE] {count} of 400 database assertions OK. Rig {rig}, pack 120, separate Q4.");
         }
         catch (Exception e) { log.Warning("[NOCTURNE] Verify inventory: " + e.Message); }
         return Task.CompletedTask;

@@ -13,8 +13,15 @@ namespace Nocturne
             for (int i = start; i < raw.Length; i++)
                 if (char.IsLetterOrDigit(raw[i])) b.Append(char.ToLowerInvariant(raw[i]));
             string n = b.ToString();
-            foreach (var prefix in new[] { "mixamorig", "bip001", "bip01", "human" })
+            foreach (var prefix in new[] { "mixamorig", "bip001", "bip01", "basehuman", "human" })
                 if (n.StartsWith(prefix, StringComparison.Ordinal)) { n = n.Substring(prefix.Length); break; }
+            switch (n)
+            {
+                case "pelvis": case "hips": return "pelvis";
+                case "spine3": case "upperchest": return "spine3";
+                case "spine2": case "chest": case "ribcage": return "chest";
+                case "head": return "head";
+            }
             if (n.StartsWith("left", StringComparison.Ordinal)) n = "l" + n.Substring(4);
             if (n.StartsWith("right", StringComparison.Ordinal)) n = "r" + n.Substring(5);
             if (n.Length < 2) return "";
@@ -25,6 +32,10 @@ namespace Nocturne
             if (k.StartsWith("palm",StringComparison.Ordinal) && k.Length > 4) k = k.Substring(4);
             switch (k)
             {
+                case "upperarm": case "upperarm1": case "arm": return side + "arm";
+                case "shoulder": case "collarbone": case "clavicle": return side + "shoulder";
+                case "thigh": case "thigh1": case "upleg": case "upperleg": return side + "thigh";
+                case "leg": return side + "calf";
                 case "palm": case "hand": case "wrist": return side + "palm";
                 case "forearm1": case "forearm": case "lowerarm": case "elbow": return side + "elbow";
                 case "forearm2": case "lowerarmtwist": return side + "twist";

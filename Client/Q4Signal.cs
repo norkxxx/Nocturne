@@ -23,15 +23,19 @@ namespace Nocturne
             }
             return Unit(Math.Max(sum/n, .52f * upper/(bins.Length-1)));
         }
-        internal static float Target(float meter, float atGain)
+        internal static float InfraredTarget(float meter,float gain)
         {
-            if (!Valid(meter) || !Valid(atGain) || meter < 0 || atGain <= 0) return 1f;
-            // Exposure estimation from the image shown when the probe was
-            // taken, never from the gain in use when a GPU callback arrives.
-            float scene = meter / atGain;
-            float target = .245f / Math.Max(.06f, scene);
-            if (meter > .82f) target = Math.Min(target, atGain * .60f);
-            return Math.Max(.32f, Math.Min(3.35f, target));
+            if(!Valid(meter)||!Valid(gain)||meter<0||gain<=0)return 1;
+            return Math.Max(.36f,Math.Min(2.15f,.135f*gain/Math.Max(.01f,meter)));
+        }
+        // Invert the bounded WhiteHot transfer curve at the measured midtone.
+        internal static float Target(float meter,float gain)
+        {
+            if(!Valid(meter)||!Valid(gain)||meter<0||gain<=0)return 1;
+            float v=Unit(meter);
+            const float middle=.17f;
+            float target=gain*middle*(1-v)/((1-middle)*Math.Max(.01f,v));
+            return Math.Max(.32f,Math.Min(3.35f,target));
         }
         internal static float Adapt(float current, float target, float seconds)
         {
@@ -111,8 +115,10 @@ namespace Nocturne
             }
             internal static int Row(int i) => i==1||i==5||i==6 ? -1 : i==2||i==7||i==8 ? 1 : 0;
             internal static int Side(int i) => i<3 ? 0 : (i&1)==1 ? -1 : 1;
-            internal byte Signal(float x,float y)
+            internal byte Signal(float x,float y)=>Signal(x,y,out _);
+            internal byte Signal(float x,float y,out Path material)
             {
+                material=Path.Blocked;
                 float dx=x-X,dy=y-Y;
                 float s=dx*U+dy*V,t=dy*U-dx*V;
                 float end=Math.Max(0,Math.Abs(s)-Half);
@@ -130,7 +136,7 @@ namespace Nocturne
                         else if (across>along || index==0) index=t<0?3:4;
                     }
                 }
-                Path p=At(index);
+                Path p=material=At(index);
                 if (p==Path.Blocked) return 0;
                 // The blurred lobes flatten and widen behind transmissive
                 // surfaces. Overlaps are resolved with max, never additive.
@@ -146,7 +152,7 @@ namespace Nocturne
             internal const int W=64,H=96;
             internal readonly byte[] Pixels=new byte[W*H];
             internal Span Texture, Detected;
-            internal bool Render(Strip[] items,int n,float screenW,float screenH,float sensitivity=1)
+            internal bool Render(Strip[] items,int n,float screenW,float screenH,float sensitivity=1,float accent=1)
             {
                 Array.Clear(Pixels,0,Pixels.Length);
                 Texture=Detected=default;
@@ -171,10 +177,10 @@ namespace Nocturne
                         float cy=Texture.Top+(y+.5f)*dy;
                         for(int x=l;x<=r;++x)
                         {
-                            byte v=strip.Signal(Texture.Left+(x+.5f)*dx,cy);
+                            byte v=strip.Signal(Texture.Left+(x+.5f)*dx,cy,out var material);
                             if(sensitivity!=1)v=(byte)Math.Max(0,Math.Min(255,(int)(v*sensitivity+.5f)));
-                            if(v<=Pixels[offset+x])continue;
-                            Pixels[offset+x]=v;
+                            byte drawn=material==Path.Clear?(byte)(v*accent+.5f):v;
+                            if(drawn>Pixels[offset+x])Pixels[offset+x]=drawn;
                             if(v<16)continue;
                             if(x<x0)x0=x; if(x>x1)x1=x;
                             if(y<y0)y0=y; if(y>y1)y1=y;

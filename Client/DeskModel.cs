@@ -8,7 +8,7 @@ namespace Nocturne
     {
         Health, Weight, Food, Stamina, Bonus, Shield, Wear, WearRate, Workshop, Fx,
         Heat, Distance, Gain, Bright, Signal, Bots, Chance, Skill, Regroup, Gate,
-        Interchange, Sandbox, High, Resort, Lab, Day, Night,
+        Interchange, Sandbox, High, Resort, Lab, Day, Night, Reserve,
         Revenge, Length, Early, Late, PA, Volume, Echo, Lead, Rays, Auto, Fps, Patrol
     }
     internal sealed class Setting
@@ -26,22 +26,22 @@ namespace Nocturne
 
     internal sealed class Desk
     {
-        public static readonly string[] Maps={"interchange","sandbox","sandbox_high","shoreline","laboratory","factory4_day","factory4_night"};
+        public static readonly string[] Maps={"interchange","sandbox","sandbox_high","shoreline","laboratory","factory4_day","factory4_night","rezervbase"};
         public static readonly Setting[] Specs=Make();
         static Setting[] Make()
         {
             var a=new List<Setting>{
-                new Setting(Dial.Health,0,"Бессмертие|Invulnerability","Защита здоровья и конечностей своего персонажа|Protect your health and limbs"),
-                new Setting(Dial.Weight,0,"Без перегруза|Ignore encumbrance","Вес предметов в инвентаре остаётся прежним|Item weights in the inventory stay unchanged"),
-                new Setting(Dial.Food,0,"Питание и вода|Energy and hydration","Восполнить запасы и отключить расход|Refill both reserves and stop consumption"),
-                new Setting(Dial.Stamina,0,"Выносливость|Endurance","Бег, удержание оружия и запас дыхания|Running, weapon handling and breath"),
-                new Setting(Dial.Bonus,1,"Бонусы формы|Uniform bonuses","Куртка питает, брюки снимают перегруз. Обе вещи дают выносливость|Jacket sustains arms and energy. Pants aid running and carry weight"),
-                new Setting(Dial.Shield,1,"Защита ткани БР2+|Class 2+ fabric","Куртка и брюки своего персонажа|Your N.O.C. jacket and trousers"),
-                new Setting(Dial.Wear,1,"Особый износ|Custom wear","Для всех элементов брони N.O.C.|Applies to N.O.C. armour components"),
+                new Setting(Dial.Health,0,"Бессмертие|Invulnerability","Защита здоровья и конечностей своего персонажа|Protect your health and limbs",0),
+                new Setting(Dial.Weight,0,"Без перегруза|Ignore encumbrance","Вес предметов в инвентаре остаётся прежним|Item weights in the inventory stay unchanged",0),
+                new Setting(Dial.Food,0,"Питание и вода|Energy and hydration","Восполнить запасы и отключить расход|Refill both reserves and stop consumption",0),
+                new Setting(Dial.Stamina,0,"Выносливость|Endurance","Бег, удержание оружия и запас дыхания|Running, weapon handling and breath",0),
+                new Setting(Dial.Bonus,1,"Бонусы формы|Uniform bonuses","Куртка питает, брюки снимают перегруз. Обе вещи дают выносливость|Jacket sustains arms and energy. Pants aid running and carry weight",0),
+                new Setting(Dial.Shield,1,"Защита ткани БР2+|Class 2+ fabric","Куртка и брюки своего персонажа|Your N.O.C. jacket and trousers",0),
+                new Setting(Dial.Wear,1,"Особый износ|Custom wear","Для всех элементов брони N.O.C.|Applies to N.O.C. armour components",0),
                 new Setting(Dial.WearRate,1,"Доля износа|Wear rate","0% сохраняет прочность, 100% даёт обычный износ|0% prevents wear, 100% uses normal wear",1,0,100,1,"%"),
                 new Setting(Dial.Workshop,2,"Twisted Weapmod","ПКМ по оружию открывает родную сборку EFT|Right-click a weapon to open the EFT editor",0),
                 new Setting(Dial.Fx,2,"Эффекты эксперимента|Experiment effects","Только для отдельной виртуальной мастерской|Only in the separate experimental workshop"),
-                new Setting(Dial.Heat,3,"Q4 Fusion","Тепловой силуэт, рамка и дальномер|Thermal overlay, frame and rangefinder"),
+                new Setting(Dial.Heat,3,"Q4 Fusion","Подсветка целей, рамка и дальномер|Target assist, frame and rangefinder"),
                 new Setting(Dial.Distance,3,"Дальность|Range","Только загруженные игрой цели|Only targets loaded by the game",1200,25,2500,25," м| m"),
                 new Setting(Dial.Gain,3,"Автоэкспозиция|Adaptive gain","Снижает усиление на ярком свету|Reduce gain in bright light"),
                 new Setting(Dial.Bright,3,"Яркость|Brightness","Усиление изображения прибора|Image intensity",1,.25f,2,.05f,"×"),
@@ -52,7 +52,7 @@ namespace Nocturne
                 new Setting(Dial.Regroup,4,"Перегруппировка|Regroup","Собирать отставших вне боя|Bring stragglers back outside combat"),
                 new Setting(Dial.Gate,4,"Контроль выходов|Exit control","Один выход и переходы до гибели всей группы|One exit plus transits until all four die"),
             };
-            string[] labels={"Развязка|Interchange","Эпицентр|Ground Zero","Эпицентр 21+|Ground Zero 21+","Берег  /  Санаторий|Shoreline  /  Resort","Лаборатория|The Lab","Завод  /  день|Factory  /  Day","Завод  /  ночь|Factory  /  Night"};
+            string[] labels={"Развязка|Interchange","Эпицентр|Ground Zero","Эпицентр 21+|Ground Zero 21+","Берег  /  Санаторий|Shoreline  /  Resort","Лаборатория|The Lab","Завод  /  день|Factory  /  Day","Завод  /  ночь|Factory  /  Night","Резерв|Reserve"};
             for(int i=0;i<Maps.Length;i++)a.Add(new Setting(Dial.Interchange+i,4,labels[i],"",Operation.Normal[Maps[i]],0,180,1," мин| min"));
             a.AddRange(new[]{
                 new Setting(Dial.Revenge,5,"Ответная зачистка|Retaliation","После четырёх личных убийств в обычном рейде|Triggered by four personal kills in a normal raid"),
@@ -70,6 +70,8 @@ namespace Nocturne
             });
             return a.ToArray();
         }
+        public bool KitAvailable, KitPending, Verifying;
+        public string Uniform="", Shortcut="";
         public bool Ru, Raid, Allowed, CanReset, Confirm, MapsOpen, PlatesOpen, AudioOn;
         public string Key="Insert", WeaponName="", Status="", Feedback="", Buttons="T  /  ]";
         public int Page, WeaponIndex, WeaponCount, CurrentFPS, Memory, Cap, Used, Remaining;
@@ -105,7 +107,7 @@ namespace Nocturne
             if(id==Dial.Skill)return L(new[]{"Лёгкая|Easy","Обычная|Normal","Сложная|Hard","Невозможная|Impossible"}[(int)n]);
             if(id==Dial.Volume)return Math.Round(n*100)+"%";
             if(id==Dial.Early||id==Dial.Late)return ((int)n/60).ToString("00")+":"+((int)n%60).ToString("00");
-            if(id>=Dial.Interchange&&id<=Dial.Night&&n==0)return L("Выкл.|Off");
+            if(id>=Dial.Interchange&&id<=Dial.Reserve&&n==0)return L("Выкл.|Off");
             return n.ToString("0.##",CultureInfo.InvariantCulture)+L(Specs[(int)id].unit);
         }
         public static int Budget(int limit,bool auto,float rate,int goal){

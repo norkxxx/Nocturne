@@ -49,6 +49,22 @@ internal static class Verify{
         bool failed=false;
         try{ProfileCopy.Prepare(Encoding.UTF8.GetBytes("{\"characters\":{},\"characters\":{}}"),out _);}catch(System.Text.Json.JsonException){failed=true;}
         Check(failed);
+        string variant="6e6f6331abcdef0123456789";
+        var sample=root.DeepClone().AsObject();
+        Slots(sample)[3]!["_tpl"]=variant;
+        sample["characters"]!["pmc"]!["Encyclopedia"]![variant]=true;
+        var reverted=ProfileCopy.Prepare(Bytes(sample),out int restored,new Dictionary<string,string>{{variant,money}});
+        Check(restored>0&&Slots(JsonNode.Parse(reverted)!.AsObject())[1]!["_tpl"]!.GetValue<string>()==money);
+        Check(Slots(sample)[3]!["_tpl"]!.GetValue<string>()==variant);
+        Refuse(r=>Slots(r)[3]!["_tpl"]=variant);
+        foreach(var field in new[]{"_id","parentId","otherMod"}){
+            var invalid=sample.DeepClone().AsObject();
+            invalid[field]=variant;
+            failed=false;
+            try{ProfileCopy.Prepare(Bytes(invalid),out _,new Dictionary<string,string>{{variant,money}});}
+            catch(InvalidDataException){failed=true;}
+            Check(failed);
+        }
         var dir=Directory.CreateTempSubdirectory("noc-copy-test");
         try{
             var path=Path.Combine(dir.FullName,"SPT_Runtime","user","profiles");

@@ -34,22 +34,13 @@ namespace Nocturne
             loudness = Config.Bind(section, "PA volume", .65f, new ConfigDescription("Громкость", new AcceptableValueRange<float>(0, 1)));
             foreach (var pair in Operation.Normal)
                 times[pair.Key] = Config.Bind("NOC minutes", pair.Key, (float)pair.Value, new ConfigDescription("С начала рейда. Ноль отключает обычный выход.", new AcceptableValueRange<float>(0, 180)));
-            pa = gameObject.AddComponent<AudioSource>();
-            pa.loop = false;
-            pa.playOnAwake = false;
-            pa.spatialBlend = 0;
-            broadcast = Join(ReadWav("noc-alert.wav"), ReadWav("noc-pa.wav"));
-            sweepVoice[0] = Join(ReadWav("noc-alert.wav"), ReadWav("noc-sweep.wav"));
-            for (int i = 1; i <= 3; i++)
-            {
-                var opt = ReadWav("noc-sweep-" + i + ".wav");
-                if (opt)
-                    sweepVoice[i] = Join(ReadWav("noc-alert.wav"), opt);
-            }
+            pa = CreateSpeaker();
+            RestoreAnnouncements();
             var speaker = new GameObject("NOC / PA reflection");
             speaker.transform.SetParent(transform, false);
             horn = speaker.AddComponent<AudioSource>();
             horn.playOnAwake = false;
+            horn.priority = 48;
             horn.spatialBlend = 1;
             horn.dopplerLevel = 0;
             horn.minDistance = 40;
@@ -57,6 +48,18 @@ namespace Nocturne
             horn.rolloffMode = AudioRolloffMode.Linear;
             speaker.AddComponent<AudioHighPassFilter>().cutoffFrequency = 320;
             speaker.AddComponent<AudioLowPassFilter>().cutoffFrequency = 3900;
+        }
+        // A Unity audio reset or scene unload can invalidate a previously created clip.
+        void RestoreAnnouncements()
+        {
+            if (!broadcast) broadcast=Join(ReadWav("noc-alert.wav"),ReadWav("noc-pa.wav"));
+            if (!sweepVoice[0]) sweepVoice[0]=Join(ReadWav("noc-alert.wav"),ReadWav("noc-sweep.wav"));
+            for (int i=1;i<=3;i++)
+            {
+                if (sweepVoice[i]) continue;
+                var custom=ReadWav("noc-sweep-"+i+".wav");
+                if (custom) sweepVoice[i]=Join(ReadWav("noc-alert.wav"),custom);
+            }
         }
         // Build once before the raid. The gap belongs to the audio clock, independent of FPS.
         AudioClip Join(AudioClip cue, AudioClip voice)
@@ -141,7 +144,11 @@ namespace Nocturne
                             for (int i = 0; i < count; i++)
                                 raw[i] = f.ReadInt16() / 32768f;
                             var clip = AudioClip.Create(name, count / channels, channels, rate, false);
-                            clip.SetData(raw, 0);
+                            if (!clip.SetData(raw, 0))
+                            {
+                                Destroy(clip);
+                                throw new InvalidDataException("PA samples rejected");
+                            }
                             return clip;
                         }
                         f.BaseStream.Position = end + (size & 1);

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../Assets/nocturne.lod" LogicalName="Nocturne.Far" />
+    <Compile Include="../Shared.cs;../Client/Geometry.cs;../Client/JointNames.cs;../Client/JointMap.cs;../Client/Fit.cs;../Client/Tailor.cs;../Client/Boot.cs;../Client/Optics.cs;../Client/Shell.cs;../Client/Showroom.cs;../Client/PackStand.cs;../Client/PackPanel.cs" />
+  </ItemGroup>
+</Project>

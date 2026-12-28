@@ -10,6 +10,31 @@ hull([(-225,147,121,0,-4),(-196,161,130,0,-4),(-122,171,135,0,-4),(-20,178,134,0
 for i in [-1,1]:
  with frame(yaw=0 if i>0 else 180):
   faced([(103,84,132,11,-3),(79,132,150,26,-18),(13,149,154,32,-14),(-54,145,151,27,2),(-183,133,141,25,14),(-211,118,137,19,16)],0,19,1,1)
+  # Bonded central pocket. Two convex tapered fields follow the strike
+  # plate rather than crossing it as a flat rectangle.
+  def carrierface(u,t,h):
+   y=7-198*t-10*(1-abs(u))*(1-t)**3+9*u*u*t**4
+   z=(154-11*t-5*t*t)-20*u*u
+   return V((u*(142-20*t),y,z+h))
+  frontPanel(carrierface,[0,.03,.063,.17,.27,.39,.5,.61,.72,.83,.94,.98,1],
+     lambda t:.76+.051*S(t*pi)-.11*t**7,lambda t:6.25+2.55*S(t*pi),0)
+  for side in (-1,1):
+   for j in range(3):
+    q=[]
+    for v,l in [(0,6),(.07,10),(.18,11.4),(.77,11.3),(.91,10.2),(1,6)]:
+     q.append([carrierface(side*(.045+.61*u),.134+.197*j+v*.146-.091*u,l)
+       for u in (0,.12,.24,.4,.6,.81,1)])
+    edgegrid(q,7,1,0,1)
+    cord(q[-2],.63,3,7)
+   seam([carrierface(side*.695,k/19,8.35) for k in range(2,18)],.96,2)
+   for t in (.067,.869):
+    with frame(*carrierface(side*.672,t,8.8),yaw=side*12):
+     disk(0,0,0,5.6,2.1,2,18)
+     bolt(0,0,1.1,3.7)
+   for j in range(3):
+    path=[carrierface(side*(.25+j*.135),t,8.2) for t in (.72,.766,.8,.844,.88)]
+    cord(path,1.05,3,8)
+  badge(0,-158,150,.86)
   # Two overlapping angular chevrons. The lower plane remains under the straps.
   for side in (-1,1):
    with frame(mirror=side):
@@ -49,7 +74,12 @@ for side in (-1,1):
   for j in range(3):
    y=-158+j*41
    faced([(y+16,86,178,19,-2),(y-18,86,178,19,-2)],5,12,.8,1,False)
-   for x in [-48,0,48]:box(x,y,178-.002*x*x,7,33,5,2,.6)
+   for x in [-48,0,48]:
+    with frame(x,y,178-.002*x*x,yaw=x*.29):
+     box(0,0,0,8,33,6,2,.6)
+     for v in (-1,1):lockstitch([(2.3*v,-14,3.25),(2.3*v,14,3.25)],.49,4.4)
+   for k in (-1,1):
+    for yy in (-1,1):cord([(k*x,y+yy*13,179-.002*x*x) for x in (4,12,24,34,43)],.76,13,6)
 # High collar: an open horseshoe with a zip in the notch and two sewn velcro panels.
 for sign in [-1,1]:
  with frame(mirror=sign):
@@ -62,6 +92,9 @@ for sign in [-1,1]:
   cord([row[3] for row in ring],2.35,5,6)
   cord([row[2] for row in ring],.84,13,5)
   cord(ring[0],1.6,2)
+  lockstitch([line(u[2],u[3],.86)+V((u[3][0]*.009,0,u[3][2]*.009)) for u in ring],.76,6.6)
+  for k in range(10,25):
+   cord([line(ring[k][2],ring[k][3],v) for v in (.08,.23,.44,.61,.75)],1.9,5,8)
   patch=[]
   for j in range(10):
    t=.20+j*.089
@@ -112,16 +145,26 @@ pillow(0,-148,131,204,154,15,4,14,3)
 
 for side in (-1,1):
  with frame(mirror=side):
-  # Foam is sewn to the underside of each strap at the shoulder apex.
-  pad=[]
-  for t in (0.,.09,.21,.34,.49,.59,.78,.9,1.):
-   pad.append([(142+q,155-59*(2*t-1)**2+5*(1-abs(q)/31),112-228*t) for q in (-32,-26,0,26,32)])
-  edgegrid(pad,24,4,0,1,(0,-1,0))
-  path=[(75,-68,158),(97,14,161),(115,79,144),(138,128,114),(142,151,76),(140,160,29),(138,161,-26),(136,152,-72),(125,113,-124),(106,76,-142),(83,-36,-149)]
-  for dx,h,c in [(30,13,2),(25,16,5)]:
-   skin([(x+q*dx,y+r*h*S(rad(i)),z+r*h*C(rad(i))) for (x,y,z),i in zip(path,[0,0,16,35,54,76,99,124,150,165,180]) for q,r in [(-1,-.38),(1,-.38),(1,.42),(-1,.42)]],4,c,1.5,1)
-  for q in [-1,1]:
-   cord([(x+q*21,y+8*S(rad(i)),z+8*C(rad(i))) for (x,y,z),i in zip(path,[0,0,16,35,54,76,99,124,150,165,180])],.86,13)
+  # Sweep the binding, cushion and two welts over the very same arc.
+  # Rounded cross-sections avoid the long flat cut planes under the harness.
+  keys=[(75,-68,158,0),(97,14,161,4),(115,79,144,16),(135,126,114,39),(142,151,76,66),(140,160,29,85),(138,161,-26,94),(136,152,-72,117),(125,113,-124,149),(106,76,-142,166),(83,-36,-149,180)]
+  def arc(k,t):
+   a,b,c,d=[keys[min(len(keys)-1,max(0,k+i))] for i in (-1,0,1,2)]
+   return tuple(B+.5*t*((C-A)+t*((2*A-5*B+4*C-D)+t*(3*(B-C)+D-A))) for A,B,C,D in zip(a,b,c,d))
+  path=[arc(k,j/4) for k in range(len(keys)-1) for j in range(4)]+[keys[-1]]
+  def sling(p,u,v):
+   x,y,z,i=p
+   return (x+u,y+v*S(rad(i)),z+v*C(rad(i)))
+  for w,h,r,off,colour,start,end in [(62,12,4,0,2,0,40),(51,6,2,5,5,0,40),(60,20,8,-13,4,8,33)]:
+   vertices=[]
+   for j in range(start,end+1):
+    f=min(1.,(min(j-start,end-j)+.32)/3) if colour==4 else 1.
+    section=rounded(w*(.82+.18*f),h*f,r*f,2)
+    vertices.extend(sling(path[j],q,v+(off if colour!=4 else -4-9*f)) for q,v in section)
+   skin(vertices,len(section),colour,0,2)
+  for q in (-1,1):
+   cord([sling(p,q*21,8.2) for p in path],.86,13)
+   cord([sling(p,q*29,3.8) for p in path],1.22,5)
   # Rear ladder is tangent to the shoulder strap as it turns towards the pack.
   for j,(xx,yy,zz,tilt) in enumerate([(137,165,-51,65),(134,158,-70,53),(132,148,-89,48),(129,136,-106,42),(125,121,-123,39),(118,105,-139,30),(112,90,-147,18)]):
    with frame(xx,yy,zz,yaw=174,roll=14,pitch=-tilt):
@@ -196,6 +239,15 @@ for side in (-1,1):
    for x in (-17,17):cord([(x,21,6.65),(x,-22,6.65)],.83,13,5)
 # Radio, push key, channel wheel, strain relief and curled lead.
 with frame(135,104,181,yaw=14,roll=-21,pitch=15,scale=1.219):
+ with frame(-12,41,0,pitch=-90):
+  disk(0,0,0,7,7,2,28)
+  gasket(0,0,2.2,6.7,.67,3,22)
+  for i in range(14):
+   a=i*pi/7
+   box(7*C(a),7*S(a),-.2,1.93,1.23,5,0,.21,i*180/7)
+  box(0,1,3.43,1.55,8,.95,6,.22)
+ for v in (-1,1):disk(9*v,22,18.33,1.45,1.18,7 if v==1 else 14,12,.28)
+ for j in range(5):box(-27.9,2+3*j,0,2,1.2,7.6,3,.19)
  pillow(0,0,0,47,63,29,2,6,3)
  pillow(0,1,15,41,52,6,0,4,.98,False)
  for v in [-1,1]:box(v*19,0,18,2,44,2,3,.35)
@@ -316,19 +368,49 @@ for j in (-1,1):
   for y in (-104,75):
    with frame(97,y,-18,yaw=84):clothband(0,0,30,87,31,9,5)
   seam([(0,153,95),(53,149,93),(83,137,90),(95,108,89),(96,-99,88),(91,-125,87),(68,-145,86),(0,-151,87)],2.12,1)
+# External shock cord crosses three webbing courses. Individual channels
+# cross at different depths and turn into keeper loops at the ends.
+for s in (-1,1):
+ for y in (41,1,-39,-79):
+  with frame(s*68,y,106):
+   pillow(0,0,0,12,23,6,2,2,1,False)
+   disk(0,0,3.3,4.1,2,3,20)
+   gasket(0,0,4.1,2.75,.8,14,20)
+ for j in range(3):
+  y=41-j*40
+  drawcord([(68*s,y,109),(60*s,y-4,112),(0,y-20,114+s*2.64),(-60*s,y-36,112),(-68*s,y-40,109)],2.3,2,5)
+ drawcord([(68*s,41,110),(62*s,56,109),(8*s,74,108),(4*s,65,112),(5*s,52,115)],2,2,5)
+ for y in (-83,45):
+  with frame(s*87,y,88,yaw=s*41):lockstitch([(0,-28,3),(0,28,3)],.81,6)
+for x in (-5,5):disk(x,73,109,5.65,11,0,20)
+box(0,73,109,10,11,11,2,1.35)
+for y in (70,73,76):box(0,y,114.4,13,1.24,2,3,.25)
+badge(0,-124,99,1.03)
 name('waist')
 cloth([(78,149,106,0,-2,.25),(36,158,113,0,-2,.3),(0,164,119,0,-1,.4),
  (-45,175,124,0,-1,.65),(-73,173,118,0,-2,.72),(-106,146,101,0,-1,.43),
  (-134,86,75,0,-2,.25),(-155,48,53,0,-2,.12)],4,34,.86)
 waistPattern()
 name('hip')
-band(0,184,63,142,5,2)
-band(0,187,39,146,2,1.1)
+# Hollow waist belt. Closed annular section, no disc across the opening.
+for width,radius,height,thickness,c in [(184,142,63,13,5),(187,146,39,5,2)]:
+ section=rounded(thickness,height,2,3)
+ n=64 if distant else 96
+ v=[((width+q-thickness/2)*sgn(C(t*2*pi/n),.84),h,(radius+q-thickness/2)*sgn(S(t*2*pi/n),.84)) for t in range(n) for q,h in section]
+ m=len(section)
+ mesh(v,[tuple(i%(n*m) for i in face) for face in bridges(m,n+1)],c,0,2)
+# Front and back suspension webbing runs into the carrier hem.
 for sign in (-1,1):
- with frame(86*sign,12,-129,yaw=180-sign*23):
-  clothband(0,20,2,34,89,13,5)
-  buckle(0,9,10,.88)
-  box(0,-14,8,29,25,5,5,.88)
+ for direction in (-1,1):
+  with frame(mirror=sign,yaw=0 if direction>0 else 180):
+   web=[[(x+t,y,z-t*.34) for t in (-18,0,18)] for x,y,z in [(88,0,126),(87,26,129),(81,66,125),(74,102,120),(68,135,111)]]
+   edgegrid(web,10,5,1.6,1)
+   for k in (0,2):cord([q[k] for q in web],1.22,13)
+   with frame(84,45,128,yaw=18,roll=8):
+    for side in (-1,1):
+     box(side*20,0,0,4,24,7,3,.8)
+     box(0,side*11,0,42,4,7,3,.8)
+    clothband(0,0,2,36,13,6)
 for s in [-1,1]:
  with frame(mirror=s):
   with frame(137,-1,110,yaw=45,roll=90):
@@ -338,33 +420,49 @@ for s in [-1,1]:
    clothband(0,0,0,38,61,13,5)
    buckle(0,0,9,1.27)
    for e in [-1,1]:box(e*19,3,14,5,33,5,3,.8)
-# Narrow inverted trapezoid, with cut-outs to clear both legs.
-# Y-shaped pelvic plate. Raised diagonal stays lock into the edge of the belt.
-g=[(-85,17,139),(-49,13,168),(-30,-18,171),(30,-18,171),(49,13,168),(85,17,139),
-   (81,-26,144),(51,-62,161),(30,-177,159),(10,-205,151),(-10,-205,151),
-   (-30,-177,159),(-51,-62,161),(-81,-26,144)]
-slice3(g,21,0,1.5)
-cord(g,1.23,3,5,True)
-for s in [-1,1]:
- with frame(mirror=s):
-  g=[[(0,-18,171),(32,-18,171),(55,16,168),(84,19,145)],
-     [(0,-44,178),(41,-44,175),(69,-15,163),(87,-13,149)],
-     [(0,-53,171),(45,-53,167),(66,-29,160),(83,-26,149)]]
-  edgegrid(g,13,1,.85,False)
-  cord(g[1],1.13,3)
-  g=[[(0,-46,177),(36,-46,174),(45,-47,171),(86,-22,146)],
-     [(0,-54,173),(31,-54,171),(43,-53,174),(54,-63,163)],
-     [(0,-167,162),(23,-167,161),(26,-168,163),(31,-169,155)],
-     [(0,-199,152),(9,-195,154),(12,-197,155),(19,-191,149)]]
-  edgegrid(g,14,0,.71,False)
-  for k in (1,2):cord([row[k] for row in g],.84,3)
-  cord([g[1][1],g[2][1],g[3][1]],.59,6)
-  seam([(12,-196,155),(20,-183,161),(26,-151,166)],.61,3)
-  seam([(46,-53,174),(83,-26,150),(86,-9,149)],1.08,1)
-  web=[[(x-8,y,z+5),(x+8,y,z-5)] for x,y,z in [(117,-29,107),(136,-65,99),(145,-87,96),(160,-115,87)]]
-  edgegrid(web,7,5,.85)
-  for k in (0,1):cord([q[k] for q in web],.95,13)
-  with frame(66,-33,159,yaw=26):bolt(0,0,0,3.8)
+# Suspended groin protector. Separate short hangers, broad lower panel with
+# rounded corners, and an inset curved strike face. No non-planar n-gons.
+for side in (-1,1):
+ with frame(mirror=side):
+  tab=[[(x+t,y,z-t*.20) for t in (-15,0,15)] for x,y,z in [(57,27,145),(57,-17,150),(54,-48,159),(51,-91,162)]]
+  edgegrid(tab,10,5,1.3,1)
+  with frame(57,-3,151,yaw=12):
+   for j in (-1,1):
+    box(j*16,0,0,4,34,8,3,1)
+    box(0,j*15,0,34,4,8,3,1)
+   clothband(0,0,3,30,17,6)
+   bolt(0,0,8,3.6)
+def apron(u,t,inset=0,lift=0):
+ # The upper edge is below the belt. The bottom clears the inseam.
+ y=-53-inset-t*(182-2*inset)
+ w=87-27*(t*t*(3-2*t))-inset*.84
+ y+=(16*t**5-8*(1-t)**5)*abs(u)**3
+ x=u*w
+ z=175+7*S(pi*t)-13*t*t-17*u*u*(1-.46*t)+lift
+ return V((x,y,z))
+for inset,lift,depth,c in [(0,0,21,5),(6,2,7,2),(12,5,6,0)]:
+ nx,ny=(10,16) if distant else (18,32)
+ g=[[apron(j/nx,i/ny,inset,lift) for j in range(-nx,nx+1)] for i in range(ny+1)]
+ edgegrid(g,depth,c,1.35,1)
+ outline=[*g[0],*[r[-1] for r in g[1:]],*g[-1][-2::-1],*[r[0] for r in g[-2:0:-1]]]
+ cord(outline,1.7 if not inset else 1.1,2 if not inset else 13,6,True)
+for sign in (-1,1):
+ cord([apron(sign*.78,j/20,12,5.5) for j in range(2,19)],1.26,3)
+ x,y,z=apron(sign*.68,.105,12,5.)
+ with frame(x,y,z,yaw=sign*14):bolt(0,0,0,3.6)
+for t in (.23,.265):
+ cord([apron(j/14,t+.053*(1-abs(j/11)),12,5.7) for j in range(-11,12)],1.45,3)
+# Three transverse shells beneath the upper fasteners. Exterior panels
+# share the curvature of the suspending fabric and end short of the thigh.
+for j in range(3):
+ def lappet(u,v,h):
+  return apron(u,.338+j*.192+.16*v-.043*abs(u),12,5.1+h)
+ top=frontPanel(lappet,[0,.09,.19,.68,.85,.96,1],lambda v:.701-.095*v**4,
+   lambda v:1.75+2.8*S(v*pi),1)
+ cord(top[-2],.7,3,8)
+for s in (-1,1):
+ lockstitch([apron(.935*s,j/38,6,2.55) for j in range(2,37)],.8,7.2)
+ lockstitch([apron(s*u,.07,12,6) for u in (.09,.24,.38,.52)],.73,5)
 # Rear ballistic apron. One broad wrap with a split centre, two independently quilted pads.
 for i in [-1,1]:
  with frame(mirror=i):
@@ -373,11 +471,11 @@ for i in [-1,1]:
    trim=28*r**2.3
    x=7+(153-trim)*u
    z=-197+51*(x/156)**2+15*r*r-raiseBy
-   return V((x,y+max(0,-y-111)*.45*abs(2*u-1),z))
+   return V((x,y+max(0,-y-111)*.39*abs(2*u-1)**3,z))
   shell=[]
-  for y in (-10,-26,-55,-97,-126,-144,-155,-165,-176):
+  for y in (-10,-18,-26,-38,-55,-74,-90,-103,-115,-126,-136,-144,-155,-165,-171,-176):
    shell.append([rear(u/18,y) for u in range(19)])
-  edgegrid(shell,39,2,0,1,(0,0,1))
+  edgegrid(shell,26,2,1.7,1,(0,0,1))
   seam([*shell[0],*[q[-1] for q in shell[1:]],*shell[-1][-2::-1],*[q[0] for q in shell[-2:0:-1]]],2.65,5,True)
   for n in range(3):
    y=-39-43*n
@@ -388,7 +486,9 @@ for i in [-1,1]:
    cord(g[1],1.12,13,5);cord(g[-2],1.06,5,5)
    for u in (.34,.69):
     cord([rear(u,y+j,8) for j in (-15,0,15)],1.26,5,5)
+   for dy in (-12,12):
+    lockstitch([rear(.075+.85*k/16,y+dy,7.17) for k in range(17)],.69,6.5)
   with frame(93,20,-158,yaw=152,roll=4):
-   clothband(0,-16,0,35,115,19,5)
+   clothband(0,-33,0,35,83,19,5)
    buckle(0,-6,9,1.05)
    for j in [-1,1]:box(17*j,-6,15,3.8,29,2.1,3,.54)

@@ -12,7 +12,7 @@ foreach (var p in Enum.GetValues<Route>())
     }
 Require(Kit.Opacity(Route.Glass) < Kit.Opacity(Route.Clear));
 Require(Kit.Opacity(Route.Cloth) < Kit.Opacity(Route.Glass));
-Require(Q4Signal.Target(0, 1) > 3 && Q4Signal.Target(.245f, 1) == 1 && Q4Signal.Target(1,1) < .5f);
+Require(Q4Signal.Target(0, 1) > 3 && Math.Abs(Q4Signal.Target(.17f, 1)-1)<1e-5 && Q4Signal.Target(1,1) < .5f);
 var id = Kit.Id(1);
 Require(!Rack.Key("../test"));
 Require(!Rack.Key(null));
@@ -44,6 +44,11 @@ Require(!r.Valid());
 Require(Enumerable.Range(1, 2000).Select(Kit.Id).Distinct().Count() == 2000);
 foreach (var (mins, due) in new[] { (5, 0), (20, 10), (25, 15), (30, 20), (35, 25), (40, 30), (45, 30), (120, 30) })
     Require(Operation.Standard(mins) == due);
+foreach(var reserveId in new []{"RezervBase","5704e5fad2720bc05b8b4567","Reserve","Rezerv Base","reservbase"})
+{
+    Require(Operation.Map(reserveId)=="rezervbase" && Operation.Normal[Operation.Map(reserveId)]==30);
+    Require(Operation.MaySpawn(Operation.Map(reserveId),"ZoneBarrack",false));
+}
 Require(Operation.Normal["Factory4_day"] == 10 && Operation.Normal["factory4_night"] == 15);
 Require(Operation.Normal["Sandbox_high"] == 25 && Operation.Normal["Sandbox"] == 25);
 Require(Operation.Normal[Operation.Map("5714dbc024597771384a510d")] == 30);
@@ -75,7 +80,9 @@ for (int i = 2; i >= 0; i--)
 {
     state = new Operation(state.Remaining);
     state.Begin(true);
-    Require(state.Revenge && state.Remaining == i);
+    Require(state.Revenge && state.Remaining == i+1);
+    Require(!state.ConfirmArrival(3) && state.Remaining == i+1);
+    Require(state.ConfirmArrival(4) && !state.ConfirmArrival(4) && state.Remaining == i);
     state.Roster.UnionWith(roster);
     foreach (var key in roster)
         Require(!state.Killed(key, true));
@@ -114,7 +121,8 @@ foreach (var wave in new[] { 0, 1, 2, 3 })
     var op = new Operation(wave);
     op.Begin(true);
     op.Roster.UnionWith(roster);
-    Require(op.Stage == (wave == 0 ? 0 : 4 - wave));
+    Require(op.Stage == (wave == 0 ? 0 : 4 - wave) && op.Remaining == wave);
+    Require(op.ConfirmArrival(4) == (wave > 0));
     Require(op.Report(true, true).Contains(op.Remaining.ToString()));
     Require(op.Report(false, true).Contains(op.Remaining.ToString()));
     Require(!op.Opponent("") && !op.Opponent("A") && !op.Opponent("D"));
@@ -154,6 +162,7 @@ for (int raid = 1; raid <= 4; raid++)
     sweep.Begin(true);
     Require(sweep.Stage == raid % 4 && sweep.Revenge == (raid < 4));
     Require(!sweep.Eliminated && sweep.Credit.Count == 0);
+    Require(sweep.ConfirmArrival(4) == (raid < 4));
 }
 var choices = new List<(string, int, float)> { ("car", -1, 1), ("bunker", 1, 3), ("A", 0, 70), ("B", 0, 80), ("C", 0, 186) };
 var outcomes = Enumerable.Range(0, 96).Select(i => Cordon.Choose(choices, new Random(i))).ToHashSet();

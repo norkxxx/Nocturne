@@ -40,7 +40,8 @@ namespace Nocturne
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true, linear) { name = "NOC / " + key, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             try
             {
-                tex.LoadRawTextureData(data);
+                // TGA stores level zero only. The GPU chain is built by Apply below.
+                tex.SetPixelData<byte>(data, 0, 0);
                 tex.Apply(true, true);
                 return tex;
             }
@@ -49,66 +50,55 @@ namespace Nocturne
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static Texture2D texture;
         static Material surface;
+        static Texture2D ReadMap(string directory, string name, bool linear)
+        {
+            try { return ReadTexture(directory, name, linear); }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnityException || ex is ArgumentException)
+            {
+                Debug.LogWarning("NOC / " + name + " unavailable, keeping custom meshes. " + ex.Message);
+                return null;
+            }
+        }
+        internal static string Report => "NOC / models ready " + labels.Length + " · " + surface.shader.name +
+            " · LOD=" + toFar.Count + " · albedo=" + (texture != null) + " normal=" + (normal != null) + " finish=" + (finish != null);
         public static void Load(string path)
         {
-            var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse") ?? Shader.Find("Unlit/Texture");
+            var shader = Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default");
             if (!shader)
                 throw new IOException("No compatible shader");
-            using (var f = new BinaryReader(File.OpenRead(path)))
+            ReadMeshes(File.OpenRead(path),labels,meshes,false);
+            try
             {
-                if (f.ReadUInt32() != 0x34434f4e || f.ReadInt32() != labels.Length)
-                    throw new InvalidDataException("NOCTURNE 4 header");
-                for (int l = 0; l < labels.Length; l++)
+                var coarse = typeof(Gallery).Assembly.GetManifestResourceStream("Nocturne.Far");
+                if (coarse != null)
                 {
-                    string label = Encoding.ASCII.GetString(f.ReadBytes(12)).TrimEnd('\0');
-                    int n = f.ReadInt32(), m = f.ReadInt32();
-                    if (label != labels[l] || n < 3 || n > 65534 || m < 3 || m > 300000 || m % 3 != 0 || meshes.ContainsKey(label))
-                        throw new InvalidDataException(label);
-                    var vertices = new Vector3[n];
-                    var normals = new Vector3[n];
-                    var uv = new Vector2[n];
-                    var tri = new int[m];
-                    Vector3 V() => new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle());
-                    for (int i = 0; i < n; i++)
+                    ReadMeshes(coarse,farLabels,coarseMeshes,true);
+                    foreach(var label in farLabels)
                     {
-                        vertices[i] = V();
-                        normals[i] = V();
-                        uv[i] = new Vector2(f.ReadSingle(), f.ReadSingle());
-                        if (!(vertices[i].sqrMagnitude < 4) || !(normals[i].sqrMagnitude > .95f && normals[i].sqrMagnitude < 1.05f) || !(uv[i].x > 0 && uv[i].x < 1 && uv[i].y > 0 && uv[i].y < 1))
-                            throw new InvalidDataException(label);
-
+                        toFar.Add(meshes[label], coarseMeshes[label]);
+                        toNear.Add(coarseMeshes[label], meshes[label]);
                     }
-                    for (int j = 0; j < m; j++)
-                        if ((uint)(tri[j] = f.ReadInt32()) >= n)
-                            throw new InvalidDataException(label);
-                    var mesh = new Mesh { name = "NOC / " + label };
-                    meshes.Add(label, mesh);
-                    mesh.vertices = vertices;
-                    mesh.normals = normals;
-                    mesh.uv = uv;
-                    mesh.triangles = tri;
-                    mesh.RecalculateTangents();
-                    mesh.RecalculateBounds();
-                    Remember(label, vertices, normals, uv, tri);
-                    mesh.UploadMeshData(true);
                 }
-                if (f.BaseStream.Position != f.BaseStream.Length)
-                    throw new InvalidDataException("Trailing data");
+            }
+            catch(Exception e)
+            {
+                ClearFar();
+                Debug.LogWarning("NOC / fallback to full models: " + e.Message);
             }
             string root = Path.GetDirectoryName(path);
-            texture = ReadTexture(root, "albedo", false);
-            surface = new Material(shader) { name = "NOC / graphite", mainTexture = texture };
-            if (surface.HasProperty("_BumpMap"))
+            texture = ReadMap(root, "albedo", false);
+            surface = new Material(shader) { name = "NOC / graphite" };
+            if (texture) surface.mainTexture = texture;
+            else if (surface.HasProperty("_Color")) surface.color = new Color(.115f, .125f, .14f, 1f);
+            if (surface.HasProperty("_BumpMap") && (normal = ReadMap(root, "normal", true)))
             {
-                normal = ReadTexture(root, "normal", true);
                 surface.SetTexture("_BumpMap", normal);
                 surface.EnableKeyword("_NORMALMAP");
                 if (surface.HasProperty("_BumpScale"))
                     surface.SetFloat("_BumpScale", 1);
             }
-            if (surface.HasProperty("_MetallicGlossMap"))
+            if (surface.HasProperty("_MetallicGlossMap") && (finish = ReadMap(root, "finish", true)))
             {
-                finish = ReadTexture(root, "finish", true);
                 surface.SetTexture("_MetallicGlossMap", finish);
                 surface.EnableKeyword("_METALLICGLOSSMAP");
                 if (surface.HasProperty("_GlossMapScale"))
@@ -133,8 +123,71 @@ namespace Nocturne
             go.GetComponent<MeshRenderer>().sharedMaterial = label == "tag" ? badgeMat : surface;
             return go;
         }
+        static readonly string[] farLabels = "helmet quad jacket chest rig pack waist hip sleeve pauldron cuff brace thigh tasset shin greave boot plaincap".Split(' ');
+        static readonly Dictionary<string,Mesh> coarseMeshes = new Dictionary<string,Mesh>();
+        static readonly Dictionary<Mesh,Mesh> toNear = new Dictionary<Mesh,Mesh>(), toFar = new Dictionary<Mesh,Mesh>();
+        static void ReadMeshes(Stream stream, string[] labels, Dictionary<string,Mesh> meshes, bool far)
+        {
+            using (var f = new BinaryReader(stream))
+            {
+                if (f.ReadUInt32() != 0x34434f4e || f.ReadInt32() != labels.Length)
+                    throw new InvalidDataException("NOCTURNE 4 header");
+                for (int l = 0; l < labels.Length; l++)
+                {
+                    string label = Encoding.ASCII.GetString(f.ReadBytes(12)).TrimEnd('\0');
+                    int n = f.ReadInt32(), m = f.ReadInt32();
+                    if (label != labels[l] || n < 3 || n > 115000 || m < 3 || m > 450000 || m % 3 != 0 || meshes.ContainsKey(label))
+                        throw new InvalidDataException(label);
+                    var vertices = new Vector3[n];
+                    var normals = new Vector3[n];
+                    var uv = new Vector2[n];
+                    var tri = new int[m];
+                    Vector3 V() => new Vector3(f.ReadSingle(), f.ReadSingle(), f.ReadSingle());
+                    for (int i = 0; i < n; i++)
+                    {
+                        vertices[i] = V();
+                        normals[i] = V();
+                        uv[i] = new Vector2(f.ReadSingle(), f.ReadSingle());
+                        if (!(vertices[i].sqrMagnitude < 4) || !(normals[i].sqrMagnitude > .95f && normals[i].sqrMagnitude < 1.05f) || !(uv[i].x > 0 && uv[i].x < 1 && uv[i].y > 0 && uv[i].y < 1))
+                            throw new InvalidDataException(label);
+
+                    }
+                    for (int j = 0; j < m; j++)
+                        if ((uint)(tri[j] = f.ReadInt32()) >= n)
+                            throw new InvalidDataException(label);
+                    var mesh = new Mesh { name = "NOC / " + label };
+                    meshes.Add(label, mesh);
+                    if (n > 65534) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                    mesh.vertices = vertices;
+                    mesh.normals = normals;
+                    mesh.uv = uv;
+                    mesh.triangles = tri;
+                    mesh.RecalculateTangents();
+                    mesh.RecalculateBounds();
+                    if (!far) Remember(label, vertices, normals, uv, tri);
+                    mesh.UploadMeshData(true);
+                }
+                if (f.BaseStream.Position != f.BaseStream.Length)
+                    throw new InvalidDataException("Trailing data");
+            }
+        }
+        static void ClearFar()
+        {
+            toNear.Clear();
+            toFar.Clear();
+            foreach (var m in coarseMeshes.Values) if (m) U.Destroy(m);
+            coarseMeshes.Clear();
+        }
+        internal static void Switch(GameObject part, bool distant)
+        {
+            if (!part || !part.TryGetComponent<MeshFilter>(out var filter)) return;
+            var mesh = filter.sharedMesh;
+            if (mesh && (distant ? toFar : toNear).TryGetValue(mesh, out var other))
+                filter.sharedMesh = other;
+        }
         public static void Clear()
         {
+            ClearFar();
             ClearHands();
             if (badgeFace)
                 U.Destroy(badgeFace);
@@ -152,6 +205,34 @@ namespace Nocturne
                 if (m)
                     U.Destroy(m);
             meshes.Clear();
+            normal = finish = texture = badgeFace = null;
+            surface = badgeMat = null;
+        }
+    }
+
+    // Only confirmed NOC actors. Keep display windows, the local player and hands at full detail.
+    internal sealed class GearDetail
+    {
+        bool far;
+        float next;
+        GameObject lastOptic;
+        internal void Reset() { far=false; next=0; lastOptic=null; }
+        internal void Update(EFT.PlayerBody body, List<GameObject> pieces, GameObject optic)
+        {
+            float now=Time.unscaledTime;
+            if (now >= next)
+            {
+                next=now+.22f;
+                bool distant = Plugin.DistanceSquared(body) > (far ? 26*26 : 32*32);
+                if (distant != far)
+                {
+                    far=distant;
+                    foreach (var part in pieces) Gallery.Switch(part,far);
+                    Gallery.Switch(optic,far);
+                }
+            }
+            if (far && optic && !ReferenceEquals(optic,lastOptic)) Gallery.Switch(optic,true);
+            lastOptic=optic;
         }
     }
 }

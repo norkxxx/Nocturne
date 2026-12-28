@@ -36,6 +36,7 @@ namespace Nocturne
         static void ShowBadge(ItemSpecificationPanel __instance, ItemContext __0)
         {
             var tpl = __0?.Item?.StringTemplateId;
+            if(app)ShowPackPanel(__instance,__0?.Item);
             if (!app || (tpl != Kit.Tag && tpl != Condition.Helmet && tpl != Condition.Chest))
                 return;
             try
@@ -48,6 +49,7 @@ namespace Nocturne
                     labels.SetDescriptionText(Condition.Describe(__0.Item, Russian));
                     return;
                 }
+                if (app.squad == null) return;
                 var d = app.mission;
                 var profile = local ? local.Profile : (Singleton<TarkovApplication>.Instance?.GetClientBackEndSession() as IProfileSession)?.Profile;
                 var state = d?.state ?? SweepFile.Read(ProgressPath(profile));

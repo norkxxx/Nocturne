@@ -80,7 +80,7 @@ void asset(){
  for(u32 j=0;j<n;j++){
   char key[13]={};u32 v,t;
   read(key,12);read(&v,4);read(&t,4);
-  if(v>=65535||t>300000||t%3)throw runtime_error("bad index count");
+  if(v>115000||t>450000||t%3)throw runtime_error("bad index count");
   auto&m=models[key];m.v.resize(v);m.f.resize(t/3);read(m.v.data(),v*32);read(m.f.data(),t*4);
   for(auto a:m.f)if(max({a.a,a.b,a.c})>=v)throw runtime_error("bad indices");
  }

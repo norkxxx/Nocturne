@@ -83,7 +83,7 @@ namespace Nocturne{
         public static Slot Zone(Item carrier,int zone,bool liner)=>new(new Item{Id=(zone+(liner?100:0)).ToString()});
     }
     static class Rack{public static bool Key(string k)=>k.Length>0;}
-    static class Logger{public static void LogError(Exception e)=>throw e;}
+    static class Logger{public static void LogWarning(string s){}public static void LogError(Exception e)=>throw e;}
     public partial class Plugin:Obj
     {
         static Plugin app;
@@ -97,7 +97,7 @@ namespace Nocturne{
         AudioClip broadcast=new();
         AudioClip[] sweepVoice={new()};
         readonly Configuration Config=new();
-        ConfigEntry<bool> god=new(true),thermal=new(true),wear=new(true),manual=new(true),effects=new(true),
+        ConfigEntry<bool> god=new(false),thermal=new(true),wear=new(false),manual=new(true),effects=new(true),
             squad=new(true),regroup=new(true),lockExits=new(true),revenge=new(true),announcement=new(true),spatial=new(true),twisted=new(false);
         ConfigEntry<float> lead=new(12),loudness=new(.65f),chance=new(100),range=new(1200);
         ConfigEntry<int> early=new(300),late=new(480),rayBudget=new(960);
@@ -118,5 +118,16 @@ namespace Nocturne{
         void ClearPanel(){}
         void InvalidatePanel(){}
         void Hook(Type t,string name,string method){}
+    }
+}
+
+namespace SPT.Common.Http{
+    public static class RequestHandler{
+        public static int Calls;
+        public static TaskCompletionSource<string> Result;
+        public static Task<string> PostJsonAsync(string path,string json){
+            if(path!="/nocturne/kit" || !Guid.TryParseExact(System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("click").GetString(),"N",out _))throw new Exception("payload");
+            Calls++;Result=new();return Result.Task;
+        }
     }
 }

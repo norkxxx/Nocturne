@@ -11,6 +11,9 @@ using SPTarkov.Server.Core.Models.Eft.Trade;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Helpers.Commerce;
 using SPTarkov.Server.Core.Servers;
+using SPTarkov.Server.Core.Services.Ragfair;
+using SPTarkov.Server.Core.Models.Eft.Ragfair;
+using SPTarkov.Server.Core.Models.Eft.Profile;
 using SPTarkov.Server.Core.Utils;
 using SPTarkov.Common.Models.Logging;
 namespace Nocturne;
@@ -38,7 +41,7 @@ internal static class Market
         var input=JsonSerializer.Deserialize<Dictionary<string,int[]>>(text)??throw new InvalidDataException("Expected an object");
         foreach(var (name,pair) in input){
             if(!prices.ContainsKey(name)){warn("unknown price category");continue;}
-            if(pair?.Length!=2||pair.Any(x=>x<=0||x>int.MaxValue/2)){
+            if(pair?.Length!=2||pair[0]<2||pair.Any(x=>x<=0||x>int.MaxValue/2)){
                 warn(name+" invalid price pair, keeping defaults");continue;
             }
             prices[name]=pair;
@@ -66,33 +69,43 @@ internal static class Wardrobe
     static SaveServer profiles = null!;
     static HttpResponseUtil http = null!;
     static ISptLogger<Registration> log = null!;
-    public static void Install(SaveServer saves, HttpResponseUtil util, ISptLogger<Registration> logger)
+    static RagfairOfferService? offers;
+    public static void Install(SaveServer saves, HttpResponseUtil util, ISptLogger<Registration> logger, RagfairOfferService? market=null)
     {
+        offers = market;
         profiles = saves;
         http = util;
         log = logger;
         new Harmony("nork.nocturne.wardrobe").Patch(AccessTools.Method(typeof(TradeHelper), nameof(TradeHelper.BuyItem)), prefix: new HarmonyMethod(typeof(Wardrobe), nameof(Before)), postfix: new HarmonyMethod(typeof(Wardrobe), nameof(After)));
     }
+    internal static int Voucher(ProcessBuyTradeRequestData request, RagfairOffer? listing)
+    {
+        var seller=request.TransactionId;
+        if(string.Equals(request.Type,"buy_from_ragfair_pmc",StringComparison.OrdinalIgnoreCase)){
+            // For a flea purchase item_id is the offer ID, never the template ID.
+            if(listing==null || listing.Id!=request.ItemId || listing.User.Id!=seller ||
+                listing.Items is not { Count:>0 } || listing.Root!=listing.Items[0].Id)return 0;
+            var tpl=listing.Items[0].Template;
+            return tpl==new MongoId(Kit.Id(6)) ? 6 : tpl==new MongoId(Kit.Id(7)) ? 7 : 0;
+        }
+        if(seller!=Traders.REF && seller!=Traders.PEACEKEEPER)return 0;
+        return request.ItemId==Offers.Key(seller==Traders.REF,6) ? 6 :
+               request.ItemId==Offers.Key(seller==Traders.REF,7) ? 7 : 0;
+    }
+    internal static bool CanBuy(SptProfile profile, int n, int? count) =>
+        n is 6 or 7 && count==1 && profile.CustomisationUnlocks?.Any(c=>c.Id==new MongoId(Kit.Id(n+74)))!=true;
     static bool Before(ProcessBuyTradeRequestData __1, MongoId __2, ItemEventRouterResponse __4, out int __state)
     {
-        __state = 0;
-        var tid = __1.TransactionId;
-        if (tid != Traders.REF && tid != Traders.PEACEKEEPER)
-            return true;
-        var offset = tid == Traders.REF ? 768 : 512;
-        foreach (int n in new[] { 6, 7 })
-        {
-            if (__1.ItemId != new MongoId(Kit.Id(offset + n)))
-                continue;
-            var suit = new MongoId(Kit.Id(n + 74));
-            if (__1.Count != 1 || profiles.GetProfile(__2).CustomisationUnlocks?.Any(c => c.Id == suit) == true)
-            {
-                http.AppendErrorToOutput(__4, "NOCTURNE · одежда уже открыта или неверное количество", BackendErrorCodes.UnknownTradingError);
-                return false;
-            }
-            __state = n;
-            break;
+        __state=0;
+        var listing=string.Equals(__1.Type,"buy_from_ragfair_pmc",StringComparison.OrdinalIgnoreCase)
+            ? offers?.GetOfferByOfferId(__1.ItemId) : null;
+        int n=Voucher(__1,listing);
+        if(n==0)return true;
+        if(!CanBuy(profiles.GetProfile(__2),n,__1.Count)){
+            http.AppendErrorToOutput(__4, "NOCTURNE · одежда уже открыта или неверное количество", BackendErrorCodes.UnknownTradingError);
+            return false;
         }
+        __state=n;
         return true;
     }
     static void After(PmcData __0, MongoId __2, ItemEventRouterResponse __4, int __state)
@@ -102,10 +115,15 @@ internal static class Wardrobe
         var profile = profiles.GetProfile(__2);
         if (!Redeem.Apply(profile, __state, __0.Inventory?.Items, change.Items?.NewItems))
             return;
+        Notify(profile, __0.Id.ToString());
+    }
+    internal static void Notify(SptProfile profile, string? pmc)
+    {
         // Notify the local client. The profile remains the source of truth after restart.
+        if(pmc?.Length!=24 || !pmc.All(Uri.IsHexDigit))return;
         try
         {
-            var link = Path.Combine(Market.Root, $"closet-{__0.Id}.txt");
+            var link = Path.Combine(Market.Root, $"closet-{pmc}.txt");
             var list = new[] { 80, 81 }.Where(n => profile.CustomisationUnlocks!.Any(c => c.Id == new MongoId(Kit.Id(n))));
             File.WriteAllText(link + ".tmp", string.Join(",", list));
             File.Move(link + ".tmp", link, true);

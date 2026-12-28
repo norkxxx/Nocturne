@@ -5,7 +5,7 @@ namespace Nocturne
 {
     internal enum ActionId {
         None, Tab, Toggle, Slide, Less, More, Flip, Apply, Undo, Defaults, Close,
-        Previous, Next, Edit, Experiment, Catalog, Reset, Alert, Sweep, Stop, Report
+        Previous, Next, Edit, Experiment, Catalog, Reset, Alert, Sweep, Stop, Report, GiveKit, VerifyClothes
     }
     internal struct Region
     {
@@ -61,10 +61,10 @@ namespace Nocturne
         static readonly string[] Info={
             "Четыре независимых режима для своего персонажа|Four independent options for your character",
             "Параметры комплекта N.O.C.|N.O.C. equipment settings",
-            "Сборка EFT  /  Любой обвес в существующий слот|EFT build editor  /  Any attachment in an existing socket",
+            "Сборка EFT  /  Обвесы по типу слота|EFT build editor  /  Attachments by socket type",
             "Работает с опущенным прибором Q4|Active with the Q4 visor down",
             "Время отсчитывается от начала рейда|Timing starts at raid entry",
-            "Сброс не открывает выходы в текущем рейде|Resetting will not reopen exits in the current raid",
+            "Рейд засчитывается после прибытия всех четверых|A sweep counts once all four have arrived",
             "Сигнал и голос группы до её появления|Tones and voice before deployment",
             "Число ботов остаётся прежним|Bot counts stay unchanged"};
         public readonly List<Stroke> Draw=new List<Stroke>(200);
@@ -89,7 +89,7 @@ namespace Nocturne
             bool hot=active&&Hit(x,y,w,h,a,key);
             bool warn=a==ActionId.Reset&&d.Confirm;
             Rect(x,y,w,h,!active?Tile:warn?Red:accent?hot?0xffdb94:Gold:hot?Hover:Edge);
-            Text(x,y,w,h,label,14,!active?Gray:warn||accent?Ink:Paper,1,true);
+            Text(x,y,w,h,label,a==ActionId.GiveKit?12:14,!active?Gray:warn||accent?Ink:Paper,1,true);
         }
         void Rail()
         {
@@ -112,15 +112,21 @@ namespace Nocturne
                     Rect(226,y+23,5,5,Gold);break;
                 }
             }
-            Rect(20,662,208,1,Edge);
-            Rect(24,690,7,7,d.Raid?Red:Gold);
-            Text(40,682,191,23,d.Raid?L("РЕЙД  /  БЕЗ ПАУЗЫ|RAID  /  LIVE"):L("ВНЕ РЕЙДА|OUT OF RAID"),13,Paper,0,true);
-            Text(24,708,205,23,L("Язык игры    /    RU|Game language    /    EN"),13,Soft);
+            Button(10,605,229,d.KitPending?L("Отправка…|Sending…"):
+                d.Raid?L("Выдача вне рейда|Available out of raid"):
+                !d.KitAvailable?L("Подожди пару секунд|Please wait"):
+                L("Выдать весь комплект NOCTURNE|Get full NOCTURNE kit"),ActionId.GiveKit,d.KitAvailable&&!d.Raid&&!d.KitPending,true,42);
+            if(!d.Raid){
+                Button(10,653,229,d.Verifying?L("Проверка…|Checking…"):L("Проверить форму|Check uniform"),
+                    ActionId.VerifyClothes,!d.Verifying&&!d.KitPending,false,34);
+                Text(10,691,229,22,d.Uniform,13,Soft,1,true);
+            }else Text(10,670,229,30,L("РЕЙД  /  БЕЗ ПАУЗЫ|RAID  /  LIVE"),13,Red,1,true);
+            Text(10,718,229,23,L("Язык игры    /    RU|Game language    /    EN"),13,Soft,1);
         }
         void Header(){
             Text(X,23,580,22,L("НАСТРОЙКИ    /    0|SETTINGS    /    0")+(d.Page+1)+"     "+Names[d.Page],13,Gold,0,true);
             Text(X,48,660,46,L(Titles[d.Page]),31,Paper,0,true);
-            Text(X,96,610,24,L(Info[d.Page]),15,Soft);
+            Text(X,96,610,24,d.Page==3 && d.Shortcut.Length>0?d.Shortcut:L(Info[d.Page]),15,Soft);
             Text(967,30,143,36,d.Key.ToUpperInvariant()+"   /   ESC",13,Soft,2,true);
             Button(1130,30,38,"×",ActionId.Close,true,false,36);
             if(d.Page==7)Button(936,84,232,L("Сохранить отчёт|Save report"),ActionId.Report);
@@ -133,7 +139,7 @@ namespace Nocturne
         }
         void Row(Setting s,int y,bool compact)
         {
-            int k=(int)s.id,h=compact?62:84,cy=y+h/2;
+            int k=(int)s.id,h=compact?53:84,cy=y+h/2;
             float v=d.V[k];
             bool toggle=s.Flag;
             bool hot=toggle&&Hit(X,y,W,h,ActionId.Toggle,k);
@@ -213,7 +219,7 @@ namespace Nocturne
                 Rect(X,535,W,95,Dim);
                 Text(304,543,567,34,d.Status,17,Gold,0,true);
                 Text(304,578,549,33,d.Confirm?L("Ещё раз для сброса. Esc отменяет действие.|Click again to reset. Esc cancels."):
-                    L("Будущих рейдов в очереди    /    |Upcoming sweep raids    /    ")+d.Remaining,15,d.Confirm?Red:Paper);
+                    L("Осталось рейдов зачистки    /    |Sweep raids remaining    /    ")+d.Remaining,15,d.Confirm?Red:Paper);
                 Button(888,563,259,d.Confirm?L("Подтвердить сброс|Confirm reset"):L("Сбросить очередь|Reset queue"),ActionId.Reset,d.CanReset);break;
             case 6:
                 Text(X,533,W,28,L("ПРОСЛУШИВАНИЕ|PREVIEW"),13,Gold,0,true);
@@ -249,8 +255,8 @@ namespace Nocturne
                 bool maps=d.Page==4&&d.MapsOpen;
                 int y=155;
                 foreach(var s in Desk.Specs){
-                    if(s.tab!=d.Page||maps!=(s.id>=Dial.Interchange&&s.id<=Dial.Night))continue;
-                    Row(s,y,maps);y+=maps?66:94;
+                    if(s.tab!=d.Page||maps!=(s.id>=Dial.Interchange&&s.id<=Dial.Reserve))continue;
+                    Row(s,y,maps);y+=maps?57:94;
                 }
                 Extra();
             }

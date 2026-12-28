@@ -34,12 +34,13 @@ namespace Nocturne
             ConfigEntry<T> Number<T>(string group, string key, T initial, T min, T max, string hint) where T:IComparable
                 =>Config.Bind(group,key,initial,new ConfigDescription(hint,new AcceptableValueRange<T>(min,max)));
             panelKey=Config.Bind("NOCTURNE","Panel key",KeyCode.Insert,"Меню NOCTURNE / Control panel");
-            ignoreLoad=Config.Bind("NOCTURNE","Ignore load",god.Value,"Отключить перегруз / Ignore encumbrance");
-            rations=Config.Bind("NOCTURNE","Food and water",god.Value,"Вода и энергия / Energy and hydration");
-            endurance=Config.Bind("NOCTURNE","Endurance",god.Value,"Выносливость / Endurance");
-            suitBonus=Config.Bind("NOCTURNE","Uniform bonuses",true,"Бонусы куртки и брюк / Uniform bonuses");
-            fabric=Config.Bind("NOCTURNE","Fabric armor",true,"БР2+ формы / Class 2+ fabric");
-            wearRate=Number("NOCTURNE","Wear percent",1f,0f,100f,"Износ N.O.C. в процентах / Wear %");
+            // A new section ignores legacy on-by-default entries without resetting other preferences.
+            ignoreLoad=Config.Bind("Solo","Ignore load",false,"Отключить перегруз / Ignore encumbrance");
+            rations=Config.Bind("Solo","Food and water",false,"Вода и энергия / Energy and hydration");
+            endurance=Config.Bind("Solo","Endurance",false,"Выносливость / Endurance");
+            suitBonus=Config.Bind("Solo","Uniform bonuses",false,"Бонусы куртки и брюк / Uniform bonuses");
+            fabric=Config.Bind("Solo","Fabric armor",false,"БР2+ формы / Class 2+ fabric");
+            wearRate=Number("Solo","Wear percent",1f,0f,100f,"Износ N.O.C. в процентах / Wear %");
             intensity=Number("Q4","Brightness",1f,.25f,2f,"Яркость / Brightness");
             sensitivity=Number("Q4","Sensitivity",1f,.25f,2f,"Чувствительность / Thermal sensitivity");
             skill=Number("NOC","Difficulty",3,0,3,"0 easy, 1 normal, 2 hard, 3 impossible");
@@ -52,7 +53,7 @@ namespace Nocturne
                 god,ignoreLoad,rations,endurance,suitBonus,fabric,wear,wearRate,twisted,effects,
                 thermal,range,manual,intensity,sensitivity,squad,chance,skill,regroup,lockExits,
                 times[Desk.Maps[0]],times[Desk.Maps[1]],times[Desk.Maps[2]],times[Desk.Maps[3]],
-                times[Desk.Maps[4]],times[Desk.Maps[5]],times[Desk.Maps[6]],
+                times[Desk.Maps[4]],times[Desk.Maps[5]],times[Desk.Maps[6]],times[Desk.Maps[7]],
                 revenge,sweepLength,early,late,announcement,loudness,spatial,lead,rayBudget,autoBudget,aimFps,patrolSeconds};
             ResetMetrics();
             Hook(typeof(InputNode),"TranslateInput",nameof(PanelCommands));
@@ -156,7 +157,11 @@ namespace Nocturne
             Cursor.lockState=oldLock;Cursor.visible=oldVisible;
             ClearPanel();
         }
-        void OnDisable(){HideDesk();}
+        partial void DisablePicker();
+        partial void DisableFit();
+        partial void DisableQ4();
+        partial void RefreshQ4Caption(Desk d);
+        void OnDisable(){DisableQ4();DisableFit();DisablePicker();HideDesk();}
         Profile PanelProfile()=>local?local.Profile:(Singleton<TarkovApplication>.Instance?.GetClientBackEndSession() as IProfileSession)?.Profile;
         Inventory PanelInventory()=>local?local.Inventory:PanelProfile()?.Inventory;
         void SwitchPage()
@@ -170,6 +175,7 @@ namespace Nocturne
         {
             var d=desk;
             d.Ru=Russian;d.Raid=Active;
+            KitStatus(d);
             switch(d.Page){
                 case 0:
                     d.Status=!Active?"":Top&&Legs?d.L("Куртка и брюки активны|Jacket and trousers active"):
@@ -182,6 +188,7 @@ namespace Nocturne
                     d.Allowed=local?local.IsInventoryOpened:PanelInventory()!=null;
                     d.Buttons=lightKey.Value+"  /  "+opticKey.Value;
                     PickWeapon(0);break;
+                case 3: RefreshQ4Caption(d);break;
                 case 5: ReadSweep();break;
                 case 6:d.AudioOn=audition&&audition.isPlaying;break;
                 case 7:

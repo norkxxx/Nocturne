@@ -15,7 +15,7 @@ namespace Nocturne
             {
                 if (__instance.TryGetComponent<Tailor>(out var old))
                     old.Invalidate();
-                else if (Tailor.Selection(__instance) != 0 || Tailor.First(__instance))
+                else if (Tailor.Selection(__instance) != 0 || Tailor.First(__instance) || Shell.HasKit(__instance))
                     __instance.gameObject.AddComponent<Tailor>().Bind(__instance);
             }
             catch (Exception e) { app.Logger.LogWarning("NOC clothing: " + e.Message); }
@@ -27,99 +27,11 @@ namespace Nocturne
         }
     }
 
-    // Match each cuff to the animated limb collider rather than projecting the rest pose onto the skeleton.
-    internal static class Fit
-    {
-        internal static bool Frame(PlayerBody body, out Vector3 center, out Quaternion facing)
-        {
-            var bones = body.PlayerBones;
-            center = Vector3.zero;
-            facing = Quaternion.identity;
-            if (bones?.Ribcage == null || bones.Pelvis == null || bones.Spine3 == null || bones.LeftShoulder == null || bones.RightShoulder == null || !bones.Pelvis.Original || !bones.Spine3.Original)
-                return false;
-            var up = (bones.Ribcage.position - bones.Pelvis.position).normalized;
-            var across = bones.RightShoulder.position - bones.LeftShoulder.position;
-            var front = Vector3.Cross(across.normalized, up).normalized;
-            if (front.sqrMagnitude < .9f || across.sqrMagnitude < .002f)
-                return false;
-            center = (bones.RightShoulder.position + bones.LeftShoulder.position) * .5f - up * .148f;
-            facing = Quaternion.LookRotation(front, up);
-            return true;
-        }
-        internal static int Limb(string key)
-        {
-            switch (key)
-            {
-                case "LeftUpperArm":
-                    return 5;
-                case "RightUpperArm":
-                    return 6;
-                case "LeftForearm":
-                    return 8;
-                case "RightForearm":
-                    return 9;
-                case "LeftThigh":
-                    return 10;
-                case "RightThigh":
-                    return 11;
-                case "LeftCalf":
-                    return 12;
-                case "RightCalf":
-                    return 13;
-                default:
-                    return -1;
-            }
-        }
-        // A bent elbow can put the hand closer to the torso than the elbow.
-        // Resolve proximal end from the adjoining capsule when possible.
-        internal static Vector3 Proximal(PlayerBody body, int zone, CapsuleCollider current, Vector3 fallback)
-        {
-            if (zone < 8 || zone == 10 || zone == 11) return fallback;
-            int parent = zone < 10 ? zone - 3 : zone - 2;
-            foreach (var b in body.PlayerBones.BodyPartColliders)
-            {
-                if (!b || !(b.Collider is CapsuleCollider c) || !c || Limb(b.BodyPartColliderType.ToString()) != parent)
-                    continue;
-                var axis = c.direction == 0 ? Vector3.right : c.direction == 1 ? Vector3.up : Vector3.forward;
-                var centre = c.transform.TransformPoint(c.center);
-                var extent = c.transform.TransformVector(axis * Mathf.Max(0, c.height * .5f - c.radius));
-                var toChild = current.transform.TransformPoint(current.center) - centre;
-                return Vector3.Dot(toChild, extent) > 0 ? centre + extent : centre - extent;
-            }
-            return fallback;
-        }
-        internal static GameObject Wrap(int zone, CapsuleCollider c, Vector3 proximal, Quaternion pose, bool guard, int layer)
-        {
-            if (!c || !(c.radius > .008f && c.radius < .25f && c.height > .045f && c.height < 1f))
-                return null;
-            var t = c.transform;
-            var axis = c.direction == 0 ? Vector3.right : c.direction == 1 ? Vector3.up : Vector3.forward;
-            if (Vector3.Dot(axis, t.InverseTransformPoint(proximal) - c.center) < 0)
-                axis = -axis;
-            bool left = zone == 5 || zone == 8 || zone == 10 || zone == 12;
-            // Match the four neutral axes used for the studio fitting. Preserve axial roll as the joint bends.
-            float degrees = guard ? (zone < 8 ? 76 : zone < 10 ? 47 : zone < 12 ? 34 : 14) : 17;
-            float turn = degrees * Mathf.Deg2Rad * (left ? -1 : 1);
-            var front = t.InverseTransformDirection(pose * new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)));
-            var face = Vector3.ProjectOnPlane(front, axis);
-            if (face.sqrMagnitude < .0001f)
-                face = Vector3.ProjectOnPlane(t.InverseTransformDirection(pose * Vector3.up), axis);
-            var rot = face.sqrMagnitude > .0001f ? Quaternion.LookRotation(face, axis) : Quaternion.FromToRotation(Vector3.up, axis);
-            string label = guard
-                ? (zone < 8 ? (left ? "plaincap" : "pauldron") : zone < 10 ? "brace" : zone < 12 ? "tasset" : "greave")
-                : (zone < 8 ? "sleeve" : zone < 10 ? "cuff" : zone < 12 ? "thigh" : "shin");
-            // Mesh coordinates are in metres, centred on the respective collider.
-            float nominalHeight = zone < 8 ? .32f : zone < 10 ? .29f : zone < 12 ? .44f : .41f;
-            float nominalRadius = zone < 8 ? .066f : zone < 10 ? .053f : zone < 12 ? .089f : .063f;
-            float width = Mathf.Clamp(c.radius / nominalRadius, .89f, 1.13f);
-            float length = Mathf.Clamp(c.height / nominalHeight, .86f, 1.15f);
-            return Gallery.Add(label, t, c.center, rot, new Vector3(left ? -width : width, length, width), layer);
-        }
-    }
     [DefaultExecutionOrder(18000)]
     public sealed partial class Tailor : MonoBehaviour
     {
         static readonly string top = Kit.Id(82), lower = Kit.Id(83);
+        readonly GearDetail detail = new GearDetail();
         readonly List<GameObject> pieces = new List<GameObject>();
         PlayerBody body;
         int selection = -1;
@@ -137,6 +49,9 @@ namespace Nocturne
         {
             var d = b.BodyCustomization;
             bool first = First(b);
+            // A pooled raider skin may report its donor customization after spawn.
+            // Keep the NOCTURNE top and pants on confirmed third-person squad bodies.
+            if (!first && Plugin.SquadBody(b)) return JointNames.Outfit(false, true, true, false);
             bool plate = first && b.Equipment?.GetSlot(EquipmentSlot.ArmorVest)?.ContainedItem?.StringTemplateId == vest;
             return JointNames.Outfit(first,
                 d != null && d.TryGetValue(EBodyModelPart.Body, out var chest) && chest.ToString() == top,
@@ -161,12 +76,13 @@ namespace Nocturne
             if (part)
                 pieces.Add(part);
         }
-        void Anchor(string name, Transform t, Vector3 center, Quaternion rotation, int layer)
+        void Anchor(string name, Transform t, Vector3 center, Quaternion rotation, int layer, Vector3 size)
         {
-            Add(Gallery.Add(name, t, t.InverseTransformPoint(center), Quaternion.Inverse(t.rotation) * rotation, Vector3.one, layer));
+            Add(Gallery.Add(name, t, t.InverseTransformPoint(center), Quaternion.Inverse(t.rotation) * rotation, size, layer));
         }
         void Clear()
         {
+            RestoreLining();
             foreach (var p in pieces)
             if (p)
             {
@@ -174,6 +90,7 @@ namespace Nocturne
                 Destroy(p);
             }
             pieces.Clear();
+            detail.Reset();
             arms.Clear();
             nativeHands = null;
             originalWrist = null;
@@ -195,11 +112,22 @@ namespace Nocturne
             foreach (var p in pieces)
             if (p && p.activeSelf != value)
                 p.SetActive(value);
+            foreach (var r in lining) if (r) r.forceRenderingOff = value;
             shown = value;
+        }
+        bool reportedViewError;
+        void SyncGear()
+        {
+            try { Shell.Reconcile(body); reportedViewError=false; }
+            catch(Exception e)
+            {
+                if(!reportedViewError) Debug.LogWarning("NOC gear slot view " + e.Message);
+                reportedViewError=true;
+            }
         }
         void LateUpdate()
         {
-            if (!body || body.PointOfView == null || !Gallery.Get("glove"))
+            if (!body || !Gallery.Get("glove"))
             {
                 Visible(false);
                 return;
@@ -212,6 +140,7 @@ namespace Nocturne
                 if (now >= next)
                 {
                     next = now + (first ? .28f : .65f);
+                    if (!first) SyncGear();
                     int worn = Selection(body);
                     var topSkin = worn == 0 ? null : Skin(first ? EBodyModelPart.Hands : EBodyModelPart.Body);
                     var legSkin = (worn & 2) != 0 ? Skin(EBodyModelPart.Feet) : null;
@@ -250,6 +179,7 @@ namespace Nocturne
                     Visible(false);
                     return;
                 }
+                if (!first) detail.Update(body,pieces,null);
                 Visible(true);
                 if (first)
                     for (int j=0; j<arms.Count; ++j) arms[j].Place();
@@ -263,35 +193,69 @@ namespace Nocturne
                 Debug.LogWarning("NOC outfit " + e.Message);
             }
         }
+        // A base skin can be shared by multiple suits. Suppress only this character's
+        // live renderers, and only after the corresponding clothing pieces are present.
+        readonly List<Renderer> lining = new List<Renderer>();
+        void RestoreLining()
+        {
+            foreach (var r in lining) if (r) r.forceRenderingOff = false;
+            lining.Clear();
+        }
+        void Cover(EBodyModelPart part)
+        {
+            if (body.BodySkins == null || !body.BodySkins.TryGetValue(part, out var skin) || !skin) return;
+            foreach (var r in skin.GetRenderers())
+            {
+                if (!r || r.forceRenderingOff || r.name.StartsWith("NOC / ",StringComparison.Ordinal) ||
+                    !(r is SkinnedMeshRenderer || r is MeshRenderer)) continue;
+                // Keep hand-only submeshes on lower detail or partial NPC rigs.
+                // A missing finger must not leave the entire old jacket visible.
+                if(part==EBodyModelPart.Body && incomplete && r is SkinnedMeshRenderer sr){
+                    bool hands=false;
+                    foreach(var bone in sr.bones){
+                        if(!bone)continue;
+                        var key=JointNames.Key(bone.name);
+                        if(key=="lpalm" || key=="rpalm"){hands=true;break;}
+                    }
+                    if(hands)continue;
+                }
+                lining.Add(r);
+                r.forceRenderingOff = true;
+            }
+        }
         void Build(int worn,bool first)
         {
+            var skeleton = new JointMap(body, first ? EBodyModelPart.Hands : EBodyModelPart.Body);
             if ((worn & 1)!=0 || first)
             {
-                var skeleton=new JointMap(body, first ? EBodyModelPart.Hands : EBodyModelPart.Body);
                 nativeHands=skeleton.Owner;
                 originalWrist=skeleton.Get("lpalm");
                 AttachHand(skeleton,true,first,worn);
                 AttachHand(skeleton,false,first,worn);
             }
             if (first) return;
-            if (!Fit.Frame(body,out var center,out var pose)) { incomplete=true;return; }
-            var b=body.PlayerBones;
-            int layer=body.MeshTransform ? body.MeshTransform.gameObject.layer : gameObject.layer;
-            if ((worn & 1)!=0) Anchor("jacket",b.Spine3.Original,center,pose,layer);
-            if ((worn & 2)!=0)
+            JointMap legs = (worn & 2)!=0 ? new JointMap(body,EBodyModelPart.Feet) : null;
+            if (!Fit.Frame(body,skeleton,out var frame) && (legs==null || !Fit.Frame(body,legs,out frame)))
+            { incomplete=true;return; }
+            if ((worn & 1)!=0)
             {
-                Anchor("waist",b.Pelvis.Original,center-pose*Vector3.up*.326f,pose,layer);
-                var legs=new JointMap(body,EBodyModelPart.Feet);
-                Boot(legs,true,pose);
-                Boot(legs,false,pose);
+                int start=pieces.Count;
+                Anchor("jacket",frame.Spine,frame.Center,frame.Rotation,skeleton.Layer,new Vector3(1.05f,1.12f,1.04f));
+                foreach (int zone in Fit.Zones)
+                    if (zone < 10) Add(Fit.Piece(body,skeleton,frame,zone,false,skeleton.Layer));
+                if(pieces.Count-start==5)Cover(EBodyModelPart.Body);
+                else incomplete=true;
             }
-            if (b.BodyPartColliders==null) return;
-            foreach (var limb in b.BodyPartColliders)
+            if (legs != null)
             {
-                if (!limb || !(limb.Collider is CapsuleCollider c) || !c) continue;
-                int zone=Fit.Limb(limb.BodyPartColliderType.ToString());
-                if (zone < 0 || (worn & (zone<10 ? 1 : 2)) == 0) continue;
-                Add(Fit.Wrap(zone,c,Fit.Proximal(body,zone,c,center),pose,false,layer));
+                int start=pieces.Count;
+                Anchor("waist",frame.Pelvis,frame.Belt+frame.HipRotation*Vector3.up*.018f,frame.HipRotation,legs.Layer,new Vector3(1.025f,1.11f,1.03f));
+                Boot(legs,true,frame.Rotation);
+                Boot(legs,false,frame.Rotation);
+                foreach (int zone in Fit.Zones)
+                    if (zone >= 10) Add(Fit.Piece(body,legs,frame,zone,false,legs.Layer));
+                if (pieces.Count-start == 7) Cover(EBodyModelPart.Feet);
+                else incomplete=true;
             }
         }
     }

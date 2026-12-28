@@ -4,5 +4,5 @@
     <OutputType>Exe</OutputType>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Client/NativeAssembly.cs"/><Compile Include="../Client/Rack.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../Client/FitData.cs"/><Compile Include="../Client/NativeAssembly.cs"/><Compile Include="../Client/SocketCatalog.cs"/><Compile Include="../Client/Rack.cs"/></ItemGroup>
 </Project>

@@ -36,6 +36,10 @@ def jacketPattern():
   rim.append(row)
  edgegrid(rim,15,4,0,1,lambda p:V((-p.x,0,-p.z)).normalized())
  for j in (-1,-2,1):stitch([q[j] for q in rim],1.28 if j==-1 else .76,5 if j!=-2 else 13)
+ for j in (-2,2):
+  lockstitch([q[j]+V((q[j].x*.01,0,q[j].z*.01)) for q in rim],.6)
+ for k in range(3,70,2):
+  cord([p+V((p.x*.009,0,p.z*.009)) for p in rim[k][2:5]],.86,5)
  for q in [rim[0],rim[-1]]:stitch(q,1.3,2)
  # Flexible storm placket, narrow zipper tape and staggered teeth.
  zipcloth=facing(0,[(150,-.062,.062,0),(134,-.047,.047,0),(84,-.042,.042,0),
@@ -64,6 +68,13 @@ def jacketPattern():
          (-103,.27,.68,5),(-111,.38,.54,3)],4,3.8,3.4,13,2,7)
   tape=side(0,[(24,.14,.84,21),(11,.14,.84,21)],2,8,1,15,1,6)
   stitch(tape[len(tape)//2],.91,3)
+  # Bellows and a diagonal access zipper follow the same fold field.
+  for u in (2,-3):
+   lockstitch([row[u]+V((i*.35,0,.55)) for row in patch],.65,5.3)
+  for k in (3,6,9):
+   stitch([q[k]+V((.28*i,0,1)) for q in patch[5:-2]],.84,5)
+  for a,b in zip(tape[1][1:-1],tape[1][2:]):
+   cord([line(a,b,.12)+V((0,-2,.7)),line(a,b,.26)+V((0,2,.7))],.74,3,6)
   p=tape[-1][-3]
   with frame(*p,yaw=i*32,roll=i*-13):
    box(0,0,2,7,9,3,3,.4);box(0,-10,3.8,5.6,18,3,2,.6)

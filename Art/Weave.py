@@ -38,7 +38,11 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
  'shin':[(123,-.67,1.1,34,11,6.9),(113,3.63,.94,-29,9,5.8),(91,3.13,1.06,23,11,4.9),(-148,2.34,.9,34,9,5.6),(-172,-.55,1.24,-18,8,4.7),(-198,2.67,1.41,12,9,5.5)]
  }
  ridges[model].extend(extra.get(model,[]))
- n=86 if model in ('sleeve','thigh') else 72 if model in ('jacket','cuff') else 60
+ n={'sleeve':110,'thigh':108,'jacket':104,'cuff':99,'waist':82,'boot':80,'shin':84}.get(model,72)
+ # Sample the original section splines and crease fields at a finer
+ # physical spacing. Keep the low-detail garment pattern unchanged.
+ if distant:n=30
+ else:n={'sleeve':144,'thigh':138,'jacket':128,'cuff':132,'waist':116,'boot':98,'shin':116}.get(model,n)
  def ease(x):return x*x*(3-2*x)
  # Cubic interpolation through the section centres. Blend the pinched profiles with a
  # broader rest envelope at the elbow and the knee so that the creases don't form rings.
@@ -50,7 +54,9 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
   return [b[0]-span*t]+[interp(k) for k in range(1,6)]
  sections=[]
  for j in range(len(rows)-1):
-  step=2.16 if model in ('sleeve','thigh','cuff','boot') else 3.75 if model!='jacket' else 4.7
+  step=1.88 if model in ('sleeve','thigh','cuff','boot') else 3.1 if model!='jacket' else 3.95
+  if distant:step=10
+  else:step*=.86 if model in ("thigh","jacket","boot") else .79
   m=max(1,math.ceil((rows[j][0]-rows[j+1][0])/step))
   for k in range(m):sections.append(section(j,k/m))
  sections.append(rows[-1])
@@ -58,7 +64,7 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
  radii=[]
  for y,w,baseH,x0,z0,wr in sections:
   for i in range(n):
-   h=baseH  # A pleat changes only this ray, never the rest of the section.
+   h=baseH  # Section depth for this ray.
    a=2*pi*i/n
    taper=min(1.,(rows[0][0]-y)/20,(y-rows[-1][0])/21)
    v=(.9+.66*wr)*(1.08*S(3*a+.018*y+seed)+.76*S(5*a-.021*y)+.35*C(11*a+.013*y+seed))
@@ -80,6 +86,15 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
     if j%3!=1:
      side=(q-.28*(-1 if j%2 else 1))
      v-=.35*gain*exp(-((dy+1.32+side*.86)/.48)**2-3.9*side*side)
+   # Very short gathering folds around the load-bearing seams.
+   for sy,ang,slope in {'sleeve':[(-103,.3,34),(53,1.56,-22)],'thigh':[(112,.8,-26),(-107,-.5,18)],
+      'cuff':[(113,-1.07,21),(-82,1.,-14)],'jacket':[(-173,.97,-31),(-179,-.98,33),(73,2.33,-18)],
+      'waist':[(-54,2.5,-19),(-56,-2.62,17)],'shin':[(-145,.6,32),(103,2.,-17)],'boot':[(35,2.4,11)]}.get(model,[]):
+    t=(a-ang+pi)%(2*pi)-pi
+    if abs(t)<.95:
+     # Distance to this wrinkle is independent of the section depth h.
+     crease=(y-sy-slope*t-6*C(t*4))/7
+     v+=2.2*exp(-4*t*t)*(exp(-crease*crease)-.88*exp(-1.6*(crease-1.05)**2))
    v=16*math.tanh(v/16)
    if model=='jacket':
     # Ease the tails into the waistband. Keep the centre line under the zip flat.
@@ -278,9 +293,10 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
     avg=sum(radial(j+d,i)*.34+radial(j,i+int(d*.56))*.16 for d in (-6,6))
     delta=.75*(v0-avg)+.25*v0
     values.append(min(1.,max(-1.,delta/6.7)))
-  with (art/'Materials'/(model+'.relief')).open('wb') as dat:
-   dat.write(struct.pack('<II',n,count))
-   dat.write(struct.pack('<%df'%len(values),*values))
+  if not distant:
+   with (art/'Materials'/(model+'.relief')).open('wb') as dat:
+    dat.write(struct.pack('<II',n,count))
+    dat.write(struct.pack('<%df'%len(values),*values))
  # Sewn-in laminate beneath removable ceramic plates. Plot each patch on the actual
  # curved cloth surface. Topstitching follows the panel and moves with the same bone.
  def clothAt(a,y,h):
@@ -322,11 +338,20 @@ def cloth(rows,c=4,n=36,sq=.89,seed=1,rough=1):
      path=path[next(i for i,p in enumerate(path) if p.y<166):]
     cord(path,r,c2,5)
  if model=='thigh':
+  # Twin curved pleats below the cargo pocket.
+  for s in (-1,1):
+   for j in range(3):
+    cord([clothAt(s*(.55+.72*k/18),-102-9*j+16*S(.16*k),2.1) for k in range(19)],1.9,5,7)
   laminated(-.12,[(120,14,7,10),(112,18,6,14),(83,27,1,19),(38,31,0,17),(-21,29,-2,7),(-70,24,-2,-3),(-82,22,-1,-3),(-89,15,0,-3)],2,6)
   laminated(3.12,[(71,31,1,2),(64,35,0,3),(20,38,0,6),(-25,38,0,9),(-63,32,1,8),(-70,25,1,8)],4,3.36)
  elif model=='cuff':
+  for s in (-1,1):lockstitch([clothAt(.35+s*.89,89-k*4,1.1) for k in range(47)],.6,6)
   laminated(.35,[(82,21,0,5),(75,30,0,4),(43,38,0,1),(8,36,0,-4),(-26,35,-1,-6),(-69,31,0,-6),(-91,23,1,-2),(-96,16,2,-1)],2,4.7)
  elif model=='sleeve':
+  for j in range(4):
+   cord([clothAt(1.81+.36*S(a),42+j*11+2*C(a*2),6.2) for a in (k*.1 for k in range(-12,13))],1.66,5,7)
   laminated(1.81,[(120,16,3,1),(111,21,2,-3),(79,24,1,1),(41,24,0,5),(12,17,-2,5),(5,11,-4,4)],2,5.6)
  elif model=='shin' and rows[0][0]>20:
+  for s in (-1,1):
+   lockstitch([clothAt(.07+s*.87,63-k*4,1) for k in range(45)],.59,6)
   laminated(.07,[(66,21,-4,9),(59,26,-4,8),(32,30,-3,6),(-15,28,-1,4),(-57,23,0,2),(-103,22,-1,-3),(-126,16,1,-1),(-130,12,1,0)],2,5)

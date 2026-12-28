@@ -24,6 +24,8 @@ internal static class ProfileCopy
     }
     static void CheckUnknown(JsonNode? node,HashSet<string> removed){
         void Validate(string value){
+            if(IsId(value)&&value.StartsWith("6e6f6331",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Осталась ссылка на именную модель. Проверь каталог Models и связанные пресеты.");
             if(value.Contains(Kit.Prefix,StringComparison.OrdinalIgnoreCase)||removed.Contains(value))
                 throw new InvalidDataException("Осталась ссылка на N.O.C. Проверь пресеты, почту, страховку и вещи в других контейнерах.");
         }
@@ -32,11 +34,54 @@ internal static class ProfileCopy
         }else if(node is JsonArray array){foreach(var item in array)CheckUnknown(item,removed);}
         else if(node is JsonValue)Validate(Value(node));
     }
-    internal static byte[] Prepare(byte[] original,out int count)
+    static Dictionary<string,string> ReadModels(string install)
+    {
+        var map=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var dir=Path.Combine(install,"SPT_Runtime","user","mods","Nocturne","Models");
+        if(!Directory.Exists(dir))return map;
+        foreach(var file in Directory.GetFiles(dir,"*.json")){
+            if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0||new FileInfo(file).Length>262144)
+                throw new InvalidDataException("Некорректный файл модели.");
+            using var json=JsonDocument.Parse(File.ReadAllBytes(file),Strict);
+            var id=json.RootElement.GetProperty("Id").GetString()??"";
+            var tpl=json.RootElement.GetProperty("Source").GetString()??"";
+            if(!IsId(id)||!id.StartsWith("6e6f6331",StringComparison.OrdinalIgnoreCase)||
+               id!=Path.GetFileNameWithoutExtension(file)||!IsId(tpl)||tpl.StartsWith("6e6f6331",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Неверная связь именной модели с исходным предметом.");
+            map.Add(id,tpl);
+        }
+        return map;
+    }
+
+    // Restore references in the export copy only. Never change live item identities
+    // or merge inventory entries, even if several guns use one named template.
+    static int RevertModels(JsonNode? node,IReadOnlyDictionary<string,string> map,string field="")
+    {
+        int n=0;
+        if(node is JsonObject obj){
+            foreach(var pair in obj.ToArray()){
+                if(field=="Encyclopedia" && map.TryGetValue(pair.Key,out var key)){
+                    obj.Remove(pair.Key);
+                    if(!obj.ContainsKey(key))obj[key]=pair.Value;
+                    n++;
+                }else if(pair.Key=="_tpl" && map.TryGetValue(Value(pair.Value),out var tpl)){
+                    obj[pair.Key]=tpl;n++;
+                }else n+=RevertModels(pair.Value,map,pair.Key);
+            }
+        }else if(node is JsonArray a){
+            for(int i=0;i<a.Count;i++){
+                if(field=="WishList" && map.TryGetValue(Value(a[i]),out var tpl)){a[i]=tpl;n++;}
+                else n+=RevertModels(a[i],map);
+            }
+        }
+        return n;
+    }
+
+    internal static byte[] Prepare(byte[] original,out int count,IReadOnlyDictionary<string,string>? models=null)
     {
         var root=Parse(original);
         var removed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int tags=0;
+        int tags=models?.Count>0?RevertModels(root,models):0;
         foreach(var side in new[]{"pmc","scav"}){
             if(root["characters"]?[side] is not JsonObject c)continue;
             if(c["Customization"] is JsonObject look&&look.Any(p=>Value(p.Value).StartsWith(Kit.Prefix,StringComparison.OrdinalIgnoreCase)))
@@ -104,6 +149,7 @@ internal static class ProfileCopy
 
     internal static string Run(string install,bool copy)
     {
+        var models=ReadModels(install);
         var profiles=Path.Combine(install,"SPT_Runtime","user","profiles");
         if(!Directory.Exists(profiles))throw new DirectoryNotFoundException("Не найдена папка SPT_Runtime/user/profiles.");
         string dest=Path.Combine(install,"Nocturne-Recovery",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..8]);
@@ -113,7 +159,7 @@ internal static class ProfileCopy
         foreach(var file in paths){
             if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Пропуск символических ссылок не разрешён.");
             byte[] data=File.ReadAllBytes(file);
-            byte[] clean=Prepare(data,out int n);
+            byte[] clean=Prepare(data,out int n,models);
             if(n!=0){
                 var twice=Prepare(clean,out int residual);
                 if(residual!=0||!twice.AsSpan().SequenceEqual(clean))throw new InvalidDataException("Не пройдена повторная проверка.");

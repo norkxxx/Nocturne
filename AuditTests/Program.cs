@@ -9,6 +9,8 @@ using HarmonyLib;
 
 int checks=0;
 void Check(bool ok,string what){if(!ok)throw new Exception(what);checks++;}
+KitAudit.Run(Check);
+ModelAudit.Run(Check);
 var core=typeof(Trader).Assembly.GetName().Version;
 var metadata=new Nocturne.ModMetadata();
 var sem=new SemanticVersioningSemVer();
@@ -32,6 +34,37 @@ Market.ApplyPrices("""{"Helmet":[3100000,551],"Rig":[10],"Plate":[0,1],"Pack":[1
 Check(bad.Count==5&&inputPrices["Helmet"].SequenceEqual(new[]{3100000,551}),"price parsing");
 foreach(var k in new[]{"Rig","Plate","Pack","Jacket"})Check(inputPrices[k].SequenceEqual(Market.Defaults[k]),"fallback");
 var ser=new JsonUtil([new SptJsonConverterRegistrator()]);
+{
+    var broad=new SlotFilter{Filter=[Mount.Gpnvg,Mount.ThermalBase]};
+    Slot Part(string key)=>new Slot{Name=key,Properties=new(){Filters=[broad,new SlotFilter{Filter=[Mount.ThermalBase]}]}};
+    var helmet=new TemplateItemProperties{Slots=[Part("mod_tactical"),Part("mod_nvg"),Part("mod_scope"),Part("mod_equipment"),.. Protection.Head.Select(Part)]};
+    Mount.HelmetSockets(helmet);
+    Mount.HelmetSockets(helmet);
+    Check(helmet.Slots.Select(x=>x.Name).SequenceEqual(Protection.Head.Append("mod_nvg")),"five zones, no accessory rails");
+    Check(helmet.Slots.Last().Properties!.Filters!.Count()==1 && Mount.Socket(helmet)!.Filter!.SetEquals([Mount.Gpnvg,Mount.Tatm,Kit.Thermal]),"no broad slot or second fallback");
+    Check(broad.Filter!.SetEquals([Mount.Gpnvg,Mount.ThermalBase]),"other filters unchanged");
+    var t7=new TemplateItemProperties{Width=1,Height=1,DepthFade=.005,HeatMin=.55,ColdMax=.25,Mask="Thermal",
+        IsGlitch=true,IsNoisy=true,IsPixelated=true,IsFpsStuck=true,IsMotionBlurred=true,NoiseIntensity=.42,RampPalette="BlackHot"};
+    var nvg=new TemplateItemProperties{Width=2,Height=2,Intensity=1};
+    var q4=t7 with{};
+    Mount.TuneThermal(q4,nvg);
+    Check(Mount.ThermalBase.ToString().Length==24 && Mount.ThermalBase.ToString()!=Mount.Gpnvg,"thermal donor");
+    Check(q4.Width==2&&q4.Height==2&&q4.RaidModdable==true,"retain original footprint");
+    Check(q4.RampPalette=="WhiteHot" && q4.Mask=="Thermal" && q4.MaskSize==5 && q4.HeatMin==.55 && q4.ColdMax==.25,"native thermal fields");
+    Check(q4.DepthFade==.00015 && q4.IsGlitch==false && q4.IsPixelated==false && q4.IsNoisy==false && q4.IsFpsStuck==false &&
+        q4.NoiseIntensity==0 && q4.IsMotionBlurred==false,"clean thermal mode");
+    Check(t7.RampPalette=="BlackHot" && t7.NoiseIntensity==.42 && nvg.Intensity==1 && t7.DepthFade==.005,"donor properties isolated");
+    var file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".json");
+    try{
+        var item=new TemplateItem{Id=Kit.Thermal,Properties=q4};
+        File.WriteAllText(file,ser.Serialize(item));
+        var back=ser.DeserializeFromFile<TemplateItem>(file)!;
+        Check(back.Id.ToString()==Kit.Thermal && back.Properties!.RampPalette=="WhiteHot" &&
+            back.Properties.IsFpsStuck==false && back.Properties.DepthFade==.00015,"SPT thermal serialization");
+    }finally{File.Delete(file);}
+    Console.WriteLine("Q4 / T-7 "+Mount.ThermalBase+" / WhiteHot template and original grid size, synthetic properties.");
+}
+await KitRouteAudit.Run(ser,Check);
 int serial=1024;
 Trader Create(bool gp,Dictionary<string,int[]> prices){
     Trader trader=new(){Dialogue=new(),QuestAssort=new(),Base=new(){LoyaltyLevels=[new(),new(),new(),new()]},Assort=new(){Items=[],BarterScheme=[],LoyalLevelItems=[]}};
@@ -95,6 +128,7 @@ try{
     Check(removed==2&&back.CharacterData!.PmcData!.Inventory!.Items!.Single().Id.ToString()==stash&&back.CustomisationUnlocks!.Count==0,"SPT sanitized copy");
     Console.WriteLine("Synthetic profile with item and suite / original and cleaned copy read with SPT JsonUtil.");
 }finally{File.Delete(profileFile);}
+FleaAudit.Run(Check);
 var target=AccessTools.Method(typeof(TradeHelper),nameof(TradeHelper.BuyItem));
 var other=new Harmony("noc.audit.simulated");
 try{

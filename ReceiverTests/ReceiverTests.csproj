@@ -9,6 +9,18 @@
     <Compile Include="../Shared.cs" />
     <Compile Include="../Client/Q4Signal.cs" />
     <Compile Include="../Client/Fusion.cs" />
+    <Compile Include="../Client/RangeTargets.cs" />
+    <Compile Include="../Client/JointNames.cs" />
     <Compile Include="../Client/Exposure.cs" />
+    <Compile Include="../Client/ThermalChannel.cs" />
+    <Compile Include="../Client/Q4Control.cs" />
+    <Compile Include="../Client/Q4Night.cs" />
+    <Compile Include="../Client/Q4Shortcut.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(LocalCore)'!=''">
+    <DefineConstants>$(DefineConstants);WITH_HARMONY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LocalCore)'!=''">
+    <Reference Include="$(LocalCore)/0Harmony.dll;$(LocalCore)/MonoMod*.dll;$(LocalCore)/Mono.Cecil*.dll" />
   </ItemGroup>
 </Project>

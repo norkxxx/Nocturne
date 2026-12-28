@@ -10,6 +10,7 @@
     <Compile Include="../Client/DeskModel.cs" />
     <Compile Include="../Client/SweepFile.cs" />
     <Compile Include="../Client/DeskRuntime.cs" />
+    <Compile Include="../Client/KitRequest.cs" />
     <Compile Include="../Client/DeskCanvas.cs" />
     <Compile Include="../Client/Operation.cs" />
   </ItemGroup>

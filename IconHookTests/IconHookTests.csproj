@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NuGetAudit>false</NuGetAudit>
+    <LocalCore Condition="'$(LocalCore)'==''">$(SPT)/SPT_Runtime</LocalCore>
+    <DefineConstants Condition="'$(MemoryOnly)'=='true'">$(DefineConstants);MEMORY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Client/InventoryFitHooks.cs" />
+    <Reference Include="$(LocalCore)/0Harmony.dll;$(LocalCore)/MonoMod*.dll;$(LocalCore)/Mono.Cecil*.dll" />
+  </ItemGroup>
+</Project>

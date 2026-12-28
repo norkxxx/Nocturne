@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Client/FitData.cs"/>
+    <Compile Include="../Client/FitRig.cs"/>
+    <Compile Include="../Client/Fitting.cs"/>
+    <Compile Include="../Client/InventoryFit.cs"/>
+    <Compile Include="../Client/ModelRequest.cs"/>
+    <Compile Include="../Client/ModelReceipt.cs"/>
+    <Compile Include="../Client/PresetFits.cs" />
+  </ItemGroup>
+</Project>

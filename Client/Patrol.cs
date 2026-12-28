@@ -30,11 +30,27 @@ namespace Nocturne
             d.sharedGroup = __result;
             __result.Lock();
         }
+        internal static bool SquadBody(PlayerBody body)
+        {
+            var d = app?.mission;
+            if (!body || d == null || !d.spawned) return false;
+            // Bind to the actual spawned player, never to a nickname or looted armor.
+            foreach (var bot in d.team)
+            {
+                if (!bot || !bot.GetPlayer || !d.registered.Contains(bot.GetPlayer.ProfileId)) continue;
+                if (ReferenceEquals(bot.GetPlayer.PlayerBody, body)) return true;
+            }
+            return false;
+        }
         void Joined(Deployment d, BotOwner bot)
         {
             if (!bot || mission != d || !d.spawned || bot.Profile == null || !d.state.Roster.Contains(bot.Profile.Id) || !d.registered.Add(bot.Profile.Id))
                 return;
             d.team.Add(bot);
+            Guard(() => { if (bot.GetPlayer) ReportKit(d,bot.GetPlayer); });
+            ConfirmSweep(d);
+            // The body may already have been rendered before EFT fired the join callback.
+            Guard(() => { if (bot.GetPlayer) Refit(bot.GetPlayer.PlayerBody); });
             Trace(d, $"JOIN {d.registered.Count}/4");
             Logger.LogInfo($"NOC active {bot.Profile.Nickname}, {d.team.Count}/4");
             if (bot.BotLight?.IsEnable == true)

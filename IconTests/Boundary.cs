@@ -1,6 +1,10 @@
 using EFT.InventoryLogic;
 using UnityEngine;
-namespace EFT {}
+namespace EFT {public enum EBodyModelPart{Body,Feet,Hands}}
+namespace EFT.Customization {
+    public record CustomizationClothing(string Id,EBodyModelPart BodyPart);
+    public class ClothingIcon(int key){public int Hash=key;public Sprite Sprite;}
+}
 namespace EFT.Trading {}
 namespace EFT.UI {}
 namespace EFT.InventoryLogic {
@@ -59,6 +63,7 @@ namespace Nocturne
     public class Toggle{public bool Value;}
     public partial class Plugin:Resource {
         static readonly Plugin app=new();
+        static readonly string shirt=Kit.Id(82),pants=Kit.Id(83);
         public Toggle twisted=new();
         Plugin Logger=>app;
         void LogWarning(string s)=>throw new Exception(s);

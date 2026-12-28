@@ -10,8 +10,10 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../Assets/nocturne.lod" LogicalName="Nocturne.Far" />
     <Compile Include="../Shared.cs"/><Compile Include="../Descriptions.cs"/>
     <Reference Include="Assembly-CSharp" HintPath="$(EftRef)" Private="false"/>
+    <Reference Include="bsg.console.core" HintPath="$(Managed)/bsg.console.core.dll" Private="false"/>
     <Reference Include="ItemComponent.Types" HintPath="$(Managed)/ItemComponent.Types.dll" Private="false"/>
     <Reference Include="Comfort" HintPath="$(Managed)/Comfort.dll" Private="false"/>
     <Reference Include="Sirenix.Serialization" HintPath="$(Managed)/Sirenix.Serialization.dll" Private="false"/>

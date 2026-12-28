@@ -60,26 +60,35 @@ public record ModMetadata : IModMetadata
 internal static class Mount
 {
     internal const string Gpnvg = "5c0558060db834001b735271", Tatm = "5a16b8a9fcdbcb00165aa6ca";
+    internal static MongoId ThermalBase=>ItemTpl.THERMALVISION_T7_THERMAL_GOGGLES_WITH_A_NIGHT_VISION_MOUNT;
+    internal static void TuneThermal(TemplateItemProperties q,TemplateItemProperties previous)
+    {
+        q.Width=previous.Width;
+        q.Height=previous.Height;
+        q.RampPalette="WhiteHot";
+        q.MaskSize=5;
+        q.NoiseIntensity=0;
+        q.IsNoisy=q.IsFpsStuck=q.IsGlitch=q.IsMotionBlurred=q.IsPixelated=false;
+        if(q.DepthFade is >0.00015)q.DepthFade=0.00015;
+        q.RaidModdable=true;
+    }
     internal static SlotFilter? Socket(TemplateItemProperties? p) => p?.Slots?.FirstOrDefault(s => s.Name == "mod_nvg")?.Properties?.Filters?.FirstOrDefault();
-    // Only copy direct shroud entries. Never flatten downstream dovetail/adaptor slots.
+    // Restrict only the N-01 clone. Other helmets can have side rails and
+    // mixed accessory filters, even on a slot named mod_nvg.
+    internal static void HelmetSockets(TemplateItemProperties p)
+    {
+        var slots = p.Slots ?? throw new InvalidDataException("N-01 missing slots");
+        var mount = slots.First(s=>s.Name=="mod_nvg");
+        var properties = mount.Properties ?? throw new InvalidDataException("N-01 missing shroud");
+        var filter = properties.Filters!.First();
+        properties.Filters = [filter with { Filter = [Gpnvg, Tatm, Kit.Thermal] }];
+        p.Slots = [.. Protection.Head.Select(id=>slots.Single(s=>s.Name==id)), mount];
+    }
     internal static void Refresh(TemplateTable db, ISptLogger<Registration> log)
     {
-        if (!db.Items.TryGetValue(Kit.Id(1), out var helm))
-            return;
-        var shared = new HashSet<MongoId> { Gpnvg, Tatm, Kit.Thermal };
-        foreach (var entry in db.Items.Values.ToArray())
-        {
-            if (entry.Parent != helm.Parent)
-                continue;
-            var filter = Socket(entry.Properties)?.Filter;
-            if (filter == null || (!filter.Contains(Gpnvg) && !filter.Contains(Tatm)))
-                continue;
-            shared.UnionWith(filter.Where(id => db.Items.TryGetValue(id, out var part) && part.Parent != new MongoId("57bef4c42459772e8d35a53b") && id != helm.Id));
-        }
-        var socket = Socket(helm.Properties)!;
-        socket.Filter ??= [];
-        socket.Filter.UnionWith(shared);
-        log.Info($"[NOCTURNE] Shroud / direct options {socket.Filter.Count}. GPNVG + TATM + Q4 = {shared.All(socket.Filter.Contains)}");
+        if (!db.Items.TryGetValue(Kit.Id(1), out var helm))return;
+        HelmetSockets(helm.Properties!);
+        log.Info("[NOCTURNE] N-01 / 5 inserts + shroud (GPNVG, TATM, Q4)");
     }
 }
 [Injectable(TypePriority = OnLoadOrder.PostLoad + 9900)]
@@ -95,7 +104,7 @@ public class Finish(TemplateTable db, ISptLogger<Registration> log) : IOnLoad
     }
 }
 [Injectable(TypePriority = OnLoadOrder.Preload + 30)]
-public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServer saveServer, HttpResponseUtil http, CustomItemService custom, TemplateTable db, TradersTable traders, LocaleTable locales, ICloner cloner, ISptLogger<Registration> log) : IOnLoad
+public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServer saveServer, RagfairOfferService marketOffers, HttpResponseUtil http, CustomItemService custom, TemplateTable db, TradersTable traders, LocaleTable locales, ICloner cloner, ISptLogger<Registration> log) : IOnLoad
 {
     const string Rub = "5449016a4bdc2d6f028b456f", Coin = "5d235b4d86f7742e017bc88a";
     Dictionary<string, int[]> prices = Market.Defaults;
@@ -108,6 +117,7 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
     TemplateItemProperties Add(int n, string tpl, string category, double kg, string code, string ru, string en, int level = 0)
     {
         var root = Id(n);
+        bool listed = Flea.Catalog.ContainsKey(root);
         var text = level == 0 ? "" : $" / {level} · {Kit.Strength}";
         var result = custom.CreateItemFromClone(new NewItemFromCloneDetails
         {
@@ -117,22 +127,23 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
             ParentId = db.Items[tpl].Parent,
             HandbookParentId = category,
             HandbookPriceRoubles = n == Kit.Clearance ? 60000 : Price(n)[0],
-            FleaPriceRoubles = n == Kit.Clearance ? 60000 : Price(n)[0],
             AddToHandbook = true,
-            AddToFleaPriceDb = false,
+            AddToFleaPriceDb = false, // Preserve SPT’s PMC loot blacklist. Set the market price below.
             Locales = new Dictionary<string, LocaleDetails>
             {
                 ["en"] = new() { Name = "NOCTURNE " + en + text, ShortName = code, Description = Archive.Description(n, false) },
                 ["ru"] = new() { Name = "NOCTURNE " + ru + text, ShortName = code, Description = Archive.Description(n, true) }
             },
-            OverrideProperties = new TemplateItemProperties { Weight = kg, ExaminedByDefault = true, CanSellOnRagfair = false, BackgroundColor = "black" }
+            OverrideProperties = new TemplateItemProperties { Weight = kg, ExaminedByDefault = true, CanSellOnRagfair = listed, BackgroundColor = "black" }
         });
         if (!result.Success)
             throw new InvalidOperationException(string.Join(", ", result.Errors));
         var p = db.Items[root].Properties!;
         p.Weight = kg;
         tradeConfig.Fence.Blacklist.Add(root);
-        flea.Dynamic.Blacklist.Custom.Add(root);
+        p.CanSellOnRagfair = listed;
+        if(listed) db.Prices[root]=Flea.Reference(Price(n)[0]);
+        else flea.Dynamic.Blacklist.Custom.Add(root);
         mass += kg;
         p.ConflictingItems = [];
         p.SpeedPenaltyPercent = p.WeaponErgonomicPenalty = p.MousePenalty = 0;
@@ -168,7 +179,7 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
     void Insert(Slot s, int n, int level, string ru, string en, bool nativePlate = false)
     {
         var f = s.Properties!.Filters!.First();
-        var p = Add(n, f.Plate!.Value.ToString(), level == 4 ? "6564b96a189fe36f356d177c" : "5b5f704686f77447ec5d76d7",
+        var p = Add(n, f.Plate!.Value.ToString(), "5b5f704686f77447ec5d76d7",
             n < 20 ? .02 : level == 4 ? .01 : .04, $"N{n} · {level}", ru, en, level);
         if (nativePlate)
         {
@@ -189,18 +200,10 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
     }
     void Head()
     {
-        var v = Add(5, Mount.Gpnvg, "5b5f749986f774094242f199", .15, "Q4", "Квадровизор Q4 «Полночь»", "Q4 Midnight fusion goggles");
-        v.Color = new()
-        {
-            R = 255,
-            G = 255,
-            B = 255,
-            A = 255
-        };
-        v.Intensity = 1;
-        v.MaskSize = 5;
-        v.NoiseIntensity = 0;
-        v.RaidModdable = true;
+        // A thermal parent creates an EFT ThermalVisionComponent, not an NV
+        // overlay. Keep the existing Q4 identity, direct socket and stash footprint.
+        var v = Add(5, Mount.ThermalBase.ToString(), "5b5f749986f774094242f199", .15, "Q4", "Квадровизор Q4 «Полночь»", "Q4 Midnight thermal goggles");
+        Mount.TuneThermal(v,db.Items[Mount.Gpnvg].Properties!);
         Sell(5);
         var p = Add(1, HelmetBase, "5b47574386f77428ca22b330", .40, "N-01", "Закрытый шлем N-01 с площадкой ПНВ", "N-01 sealed helmet with shroud");
         p.BlocksFaceCover = false;
@@ -331,7 +334,7 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
     public Task OnLoadAsync(CancellationToken token)
     {
         prices = Market.Read(log);
-        Wardrobe.Install(saveServer, http, log);
+        Wardrobe.Install(saveServer, http, log, marketOffers);
         Head();
         Armor();
         Bags();
@@ -352,6 +355,8 @@ public class Registration(TraderConfig tradeConfig, RagfairConfig flea, SaveServ
                 return dict;
             });
         }
+        Flea.Install(marketOffers);
+        log.Info($"[NOCTURNE] Flea / {Flea.Catalog.Count} templates including N-TOP and N-LEG / RUB x1.4322–1.8659");
         var a = Dealer.Assort!.Items!.Where(x => x.Template.ToString().StartsWith(Kit.Prefix)).ToList();
         var full = a.Where(x => x.ParentId != "hideout" || Enumerable.Range(1, 5).Any(i => x.Template == Id(i))).ToList();
         var total = full.Sum(x => db.Items[x.Template].Properties!.Weight ?? 0);

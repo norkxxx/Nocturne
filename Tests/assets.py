@@ -51,7 +51,7 @@ with (assets/'nocturne.geo').open('rb') as mesh:
     for expected in labels:
         name,n,m=unpack("12sII")
         name=name.rstrip(b'\0').decode()
-        assert name==expected and name not in names and 3<=n<65535 and m%3==0 and 3<=m<=300000
+        assert name==expected and name not in names and 3<=n<=115000 and m%3==0 and 3<=m<=450000
         names.add(name)
         counts[name]=n
         pts=[];uv=[]

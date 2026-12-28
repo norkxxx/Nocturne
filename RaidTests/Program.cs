@@ -50,7 +50,7 @@ namespace Nocturne
             Singleton<IBotGame>.Instance=new();
             Singleton<ItemFactory>.Instance=new();
             Singleton<ObjectsFactory>.Instance=new();
-            app=new Plugin{pa=new(),horn=new(),broadcast=new(),squad=new(true),revenge=new(true),
+            app=new Plugin{squadGuard=new(true),armorLog=new(true),pa=new(),horn=new(),broadcast=new(),squad=new(true),revenge=new(true),
                 lockExits=new(true),announcement=new(true),regroup=new(true),spatial=new(true),
                 early=new(300),late=new(480),lead=new(12),loudness=new(.7f),chance=new(100),sp=new()};
             app.sweepVoice[0]=new();
@@ -142,7 +142,11 @@ namespace Nocturne
             {
                 var game=World(map:"woods");Started(game);
                 var d=a.mission;Started(game);DisposeWorld(prior);
-                Check(d==a.mission && d.state.Stage==i && d.state.Remaining==3-i && d.spawn>=300 && d.spawn<=480,"stage");
+                Check(d==a.mission && d.state.Stage==i && d.state.Remaining==4-i && d.spawn>=300 && d.spawn<=480,"stage");
+                Check(SweepFile.Read(d.file).Remaining==4-i,"unchanged at entry");
+                a.RequestDispatch();a.Tick(d.start+1);a.pa.Stop();a.horn.Stop();a.Tick(d.start+15);
+                for(int n=0;n<4;n++)a.sp.callback(a.team[n]);
+                Check(d.state.Remaining==3-i && d.state.ArrivalCounted,"four confirmations");
                 Check(SweepFile.Read(d.file).Remaining==3-i && a.runs==i+1 && a.ends==i,"one write per raid");
                 Check(!a.Log().Contains("CORDON") && a.Log().Contains($"SWEEP {i}/3"),"fresh timeline");
                 prior=game;
@@ -275,7 +279,7 @@ namespace Nocturne
                 foreach(var seq in Orders([0,1,2,3]))
                     for(int mask=0;mask<16;mask++){New().Cycle(seq,mask);runs++;}
                 Check(runs==384,"coverage");
-                Reentry();RoutesAndUi();Delays();Load();
+                Reentry();RoutesAndUi();Delays();Load();DispatchChecks();ArmorChecks();
                 Console.WriteLine("384 squad outcomes / 24 death orders x 16 personal credit patterns. Native handlers linked, engine boundary simulated.");
                 Console.WriteLine("Re-entry, sweep persistence, callback delays, gate countdown, UI reuse, cancellation, navigation retry, I/O retry, bounded trace OK.");
                 Console.WriteLine("Cached dispatch in fixture / 4 NavMesh samples, 0 new visibility casts. Opposing squad of 50 / 4 reverse checks.");

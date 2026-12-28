@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.UI;
+using EFT.Customization;
 using EFT.Trading;
 using UnityEngine;
 namespace Nocturne
@@ -98,7 +99,7 @@ namespace Nocturne
         static bool Icon(Item __0, ref IntVec2 __1, ref ItemIcon __result)
         {
             if (!app || __0==null) return true;
-            if (app.twisted.Value && __0 is Weapon gun && app.TwistedIcon(gun,ref __1,ref __result)) return false;
+            if (app.twisted?.Value == true && __0 is Weapon gun && app.TwistedIcon(gun,ref __1,ref __result)) return false;
             string tpl=__0.StringTemplateId;
             if (tpl==null || tpl.Length!=Kit.Prefix.Length+4 || !tpl.StartsWith(Kit.Prefix,StringComparison.Ordinal)) return true;
             try
@@ -123,9 +124,40 @@ namespace Nocturne
                 return true;
             }
         }
+        // The Overall and Ragman views use ClothingIconCreator, bypassing the
+        // inventory icon factory. Address the wearable pieces, never their shared prefabs.
+        static bool UniformIcon(CustomizationClothing __0,IntVec2 __1,ref ClothingIcon __result)
+        {
+            if(!app || __0==null)return true;
+            int tile;
+            if(__0.BodyPart==EBodyModelPart.Body && __0.Id.ToString()==shirt)tile=5;
+            else if(__0.BodyPart==EBodyModelPart.Feet && __0.Id.ToString()==pants)tile=6;
+            else return true;
+            try
+            {
+                int w=__1.X>0 && __1.X<=504?__1.X:256;
+                int h=__1.Y>0 && __1.Y<=504?__1.Y:256;
+                if(w<4 || h<4)return true;
+                int key=0x6E000000 | tile<<18 | w<<9 | h;
+                var sprite=app.ReadSprite(tile,key,w,h);
+                if(!sprite)return true;
+                __result=new ClothingIcon(key){Sprite=sprite};
+                return false;
+            }
+            catch(Exception e)
+            {
+                app.retryAtlas=Time.unscaledTime+15;
+                app.Logger.LogWarning("NOCTURNE / uniform icon " + e.Message);
+                return true;
+            }
+        }
         Sprite InventoryIcon(int tile,int w,int h)
         {
             int key=(tile<<6)|((w-1)<<3)|(h-1);
+            return ReadSprite(tile,key,63*w-3,63*h-3);
+        }
+        Sprite ReadSprite(int tile,int key,int width,int height)
+        {
             if (sprites.TryGetValue(key,out var existing) && existing && existing.texture) return existing;
             if (Time.unscaledTime<retryAtlas) return null;
             bool badge=tile==IconLayout.Badge;
@@ -143,7 +175,6 @@ namespace Nocturne
             }
             if (badge && !Gallery.Badge) return null;
             releaseAtlas=Time.unscaledTime+20;
-            int width=63*w-3,height=63*h-3;
             var data=IconLayout.Raster(badge?Gallery.Badge.GetPixels32():pixels,
                 badge?Gallery.Badge.width:IconLayout.Width,badge?Gallery.Badge.height:IconLayout.Height,tile,width,height);
             var tex=new Texture2D(width,height,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};

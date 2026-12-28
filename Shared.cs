@@ -1,6 +1,25 @@
 using System;
 namespace Nocturne
 {
+    // No nicknames, address guesses or substring checks. A local host can run Fika too.
+    internal static class SessionPolicy
+    {
+        internal const string Core = "com.fika.core", Headless = "com.fika.headless";
+        internal const string Solo = "{\"result\":\"noc-solo-v1\"}";
+        internal const string Locked = "{\"result\":\"noc-locked\"}";
+        internal static bool IsHeadless(string id) =>
+            string.Equals(id, Headless, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, "Fika.Headless", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsFika(string id) => IsHeadless(id) ||
+            string.Equals(id, Core, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, "Fika.Core", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, "Fika", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, "FikaServer", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, "Fika.Server", StringComparison.OrdinalIgnoreCase);
+        internal static bool Permit(bool localLock, string reply) =>
+            !localLock && string.Equals(reply?.Trim(), Solo, StringComparison.Ordinal);
+    }
+
     internal static class Kit
     {
         public const string Prefix = "694ecc00aaf0b9a70000";

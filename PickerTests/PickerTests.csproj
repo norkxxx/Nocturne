@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Client/PartWindow.cs"/>
+    <Compile Include="../Client/PartSearch.cs"/>
+    <Compile Include="../Client/PartPicker.cs"/>
+  </ItemGroup>
+</Project>

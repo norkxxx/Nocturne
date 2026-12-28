@@ -16,6 +16,7 @@ namespace Nocturne
             {"5704e4dad2720bb55b8b4567","lighthouse"},
             {"5704e64ad2720bb55b8b456e","privatearea"},
             {"5704e5fad2720bc05b8b4567","rezervbase"},
+            {"rezervbase","rezervbase"},{"reservbase","rezervbase"},{"reserve","rezervbase"},{"rezerv","rezervbase"},
             {"653e6760052c01c1c805532f","sandbox"},
             {"65b8d6f5cdde2479cb2a3125","sandbox_high"},
             {"5704e554d2720bac5b8b456e","shoreline"},
@@ -31,7 +32,7 @@ namespace Nocturne
             return Aliases.TryGetValue(id, out var name) ? name : id;
         }
         public static readonly Dictionary<string, int> Normal = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase){
-            {"interchange",Standard(40)},{"sandbox",Standard(35)},{"sandbox_high",Standard(35)},{"shoreline",Standard(45)},{"laboratory",Standard(35)},{"factory4_day",Standard(20)},{"factory4_night",Standard(25)}
+            {"interchange",Standard(40)},{"sandbox",Standard(35)},{"sandbox_high",Standard(35)},{"shoreline",Standard(45)},{"laboratory",Standard(35)},{"factory4_day",Standard(20)},{"factory4_night",Standard(25)},{"rezervbase",Standard(40)}
         };
         static readonly HashSet<string> Exclude = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "hideout", "privatearea", "develop", "menu", "base" };
         public static bool Combat(string map) => !string.IsNullOrWhiteSpace(map) && !Exclude.Contains(Map(map));
@@ -59,7 +60,7 @@ namespace Nocturne
         public string Report(bool ru, bool enabled)
         {
             var tail = ru ? "Осталось рейдов после текущего  " : "Sweep raids after this one  ";
-            if (!Revenge)
+            if (!Revenge || !ArrivalCounted)
                 tail = ru ? "Осталось рейдов  " : "Sweep raids remaining  ";
             var status = Revenge ? (ru ? "Зачистка   " : "Sweep   ") + Stage + " / " + Length : Remaining > 0 ?
                 (enabled ? (ru ? "Зачистка назначена" : "Sweep pending") : (ru ? "Зачистка приостановлена" : "Sweep paused")) :
@@ -82,19 +83,37 @@ namespace Nocturne
             Length=Math.Max(1,Math.Min(12,length));
             Remaining = Math.Max(0, Math.Min(Length, saved));
         }
+        public bool ArrivalCounted { get; private set; }
+        // Only a full roster confirmed in this raid consumes a pending stage.
+        public bool ConfirmArrival(int confirmed)
+        {
+            if (!Revenge || ArrivalCounted || confirmed != 4 || Remaining <= 0) return false;
+            ArrivalCounted = true;
+            Remaining--;
+            return true;
+        }
         public void Begin(bool enabled)
         {
             Revenge = enabled && Remaining > 0;
-            if (Revenge)
-                Remaining--;
-            Stage=Revenge?Length-Remaining:0;
+            ArrivalCounted = false;
+            Stage = Revenge ? Length - Remaining + 1 : 0;
             Roster.Clear();
             Credit.Clear();
             Dead.Clear();
         }
+        // A later manual group belongs to the same raid. Keep its stage, but never carry
+        // kills, deaths or profile ids over to the next roster.
+        public Operation NextGroup()
+        {
+            if (!Eliminated) throw new InvalidOperationException("NOC still active");
+            return new Operation(Remaining, Length)
+            {
+                Stage=this.Stage, Revenge=this.Revenge, ArrivalCounted=this.ArrivalCounted
+            };
+        }
         public bool Killed(string target, bool byPlayer,int length=3)
         {
-            if (Revenge || !byPlayer || Roster.Count != 4 || !Roster.Contains(target) || !Credit.Add(target) || Credit.Count != 4)
+            if (Revenge || !byPlayer || Roster.Count != 4 || !Roster.Contains(target) || !Credit.Add(target) || Credit.Count != 4 || Remaining > 0)
                 return false;
             Length=Math.Max(1,Math.Min(12,length));
             Remaining = Length;

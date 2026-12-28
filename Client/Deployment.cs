@@ -28,15 +28,25 @@ namespace Nocturne
         readonly AudioClip[] sweepVoice = new AudioClip[4];
         AudioSource horn;
         AudioClip ForRaid(Operation state) => state.Revenge ? (sweepVoice[state.VoiceSlot] ? sweepVoice[state.VoiceSlot] : sweepVoice[0]) : broadcast;
-        sealed class Deployment
+        sealed partial class Deployment
         {
-            public string map, file;
+            public string map, file, wait, search;
+            public bool manual;
+            public int wave=1;
+            public HashSet<string> previousProfiles;
+            public readonly AlertPlayback audio=new AlertPlayback();
+            public float nextWarning;
             public BotDifficulty difficulty;
             public float start, spawn, prepareAfter, alertAt, lastAlert, nextHostility;
             public Operation state;
             public CancellationTokenSource stop = new CancellationTokenSource();
             public bool loading, ready, spawned, announced, savePending, ended;
             public float retrySaveAt;
+            public CancellationTokenSource attempt;
+            public int tries, stalls;
+            public string phase;
+            public float phaseAt, limit, preparingSince=-1;
+            public bool individual, urgent, suspended;
             public BotZone previewZone;
             public List<ISpawnPoint> preview;
             public readonly HashSet<BotsGroup> opponents = new HashSet<BotsGroup>();
@@ -74,28 +84,40 @@ namespace Nocturne
         void EnterOperation()
         {
             LeaveOperation(false);
-            string map = Operation.Map(world.LocationId);
-            if (string.IsNullOrWhiteSpace(map))
-                map = Operation.Map(local.Location);
-            if (!squad.Value || !Operation.Combat(map))
-                return;
+            string map = RaidMap();
+            if (!squad.Value) { SkipDispatch(TextNoc("Отряд отключён", "Squad disabled")); return; }
+            if (!Operation.Combat(map)) { SkipDispatch("Map unavailable"); return; }
             string path = ProgressPath(local.Profile);
-            if (path == null)
-                return;
+            if (path == null) { SkipDispatch("Profile unavailable"); return; }
             var state = SweepFile.Read(path);
             state.Begin(revenge.Value);
             if (!state.Revenge && (!times.ContainsKey(map) || times[map].Value <= 0))
+            {
+                SkipDispatch(TextNoc("Нет таймера карты", "No map timer"));
                 return;
-            if (!Operation.Roll(state.Revenge, chance.Value, dice.NextDouble()))
+            }
+            double roll = dice.NextDouble();
+            if (!Operation.Roll(state.Revenge, chance.Value, roll))
+            {
+                SkipDispatch($"Roll {roll*100:F2}% / chance {chance.Value:F2}%");
                 return;
+            }
             float seconds = state.Revenge ? Operation.Response(early.Value, late.Value, dice) : times[map].Value * 60;
-            var d = new Deployment { difficulty=SelectedDifficulty(), map = map, file = path, start = Time.time, state = state, spawn = seconds };
+            var d = new Deployment { difficulty=SelectedDifficulty(), map = map, file = path, start = enteredAt, state = state, spawn = seconds };
             d.voice = ForRaid(state);
             mission = d;
             Trace(d, state.Revenge ? $"SWEEP {state.Stage}/{state.Length}" : "NORMAL");
-            if (state.Revenge)
-                SaveProgress(d);
-            Logger.LogInfo($"NOC {map} / {(state.Revenge ? "sweep" : "normal")} / T+{seconds:0}s, following sweep raids: {state.Remaining}");
+            Logger.LogInfo($"NOC {map} / {(state.Revenge ? "sweep" : "normal")} / T+{seconds:0}s, pending sweep raids: {state.Remaining}");
+        }
+        void ConfirmSweep(Deployment d)
+        {
+            // Run on the fourth unique confirmation, before AI, exit or render work.
+            // A callback queued across a world change or death cannot spend the next raid.
+            if (mission != d || d.ended || !d.spawned || !d.state.Revenge ||
+                d.registered.Count != 4 || !InRaid() || !d.state.ConfirmArrival(d.registered.Count)) return;
+            Trace(d, $"SWEEP ARRIVED {d.state.Stage}/{d.state.Length} / remaining {d.state.Remaining}");
+            SaveProgress(d);
+            Logger.LogInfo($"NOC sweep 4/4 arrived / remaining {d.state.Remaining}");
         }
         void EndOperationRecord()
         {
@@ -138,48 +160,149 @@ namespace Nocturne
             return Singleton<IBotGame>.Instance?.BotsController?.BotSpawner ?? cached;
         }
         bool Current(Deployment d) => d == mission && Active && squad.Value && local.HealthController?.IsAlive == true;
+        // A per-attempt token lets us cancel profile generation without cancelling EFT's spawner.
+        sealed class RequestToken : ITokenGetter
+        {
+            readonly CancellationToken token;
+            public RequestToken(CancellationToken value) { token=value; }
+            public CancellationToken GetCancelToken() => token;
+        }
+        void Phase(Deployment d, string name, float limit)
+        {
+            d.phase=name;
+            d.phaseAt=Time.unscaledTime;
+            d.limit=limit;
+            Trace(d, name + " #" + d.tries);
+            Logger.LogInfo($"NOC / {d.map} / T+{Time.time-d.start:F1}s / group {d.wave} / prepare #{d.tries} / {name} / timeout {limit:0}s");
+        }
+        void CheckPreparation(Deployment d, float t)
+        {
+            // Bound the whole preparation, including repeated throws and fast stage changes.
+            // There is no batch in EFT yet, so resuming manually is safe.
+            if (d.suspended || d.ready) return;
+            if (d.preparingSince>=0 && Time.unscaledTime-d.preparingSince>=120)
+            {
+                var old=d.attempt;
+                d.attempt=null;
+                d.loading=false;
+                d.suspended=true;
+                d.wait=(d.phase??"prepare")+" / 120s"+TextNoc(" / пауза, повтор — noc_spawn"," / paused, retry via noc_spawn");
+                Trace(d,d.wait);
+                Logger.LogWarning("NOC / "+d.map+" / "+d.wait);
+                if (old!=null) { Guard(old.Cancel); old.Dispose(); }
+                return;
+            }
+            if (!d.loading || d.attempt==null || Time.unscaledTime-d.phaseAt < d.limit) return;
+            var expired=d.attempt;
+            // Detach first. A cancellation callback may resume the old await inline.
+            d.attempt=null;
+            d.loading=false;
+            if (d.phase.StartsWith("POOL",StringComparison.Ordinal)) d.urgent=true;
+            else d.individual=true;
+            d.suspended=++d.stalls>=3;
+            d.prepareAfter=t+3;
+            d.wait=d.phase+" timeout #"+d.tries+(d.suspended ?
+                TextNoc(" / пауза, повтор — noc_spawn"," / paused, retry via noc_spawn") :
+                TextNoc(" / повтор через 3 с"," / retry in 3 s"));
+            Trace(d,d.wait);
+            Logger.LogWarning("NOC / "+d.map+" / "+d.wait);
+            Guard(expired.Cancel);
+            expired.Dispose();
+        }
         async Task Prepare(Deployment d)
         {
-            d.loading = true;
+            d.wait=null;
+            d.loading=true;
+            if (d.preparingSince<0) d.preparingSince=Time.unscaledTime;
+            d.tries++;
+            d.phase="SPAWNER";
+            var attempt=d.attempt=CancellationTokenSource.CreateLinkedTokenSource(d.stop.Token);
+            bool Owns() => mission==d && d.attempt==attempt && !d.ended;
             try
             {
-                var sp = Spawner() ?? throw new InvalidOperationException("Waiting for active BotSpawner");
-                var creator = BotFactory.GetValue(sp) as IBotCreator ?? throw new InvalidOperationException("Bot creator unavailable");
-                using (var cancel = CancellationTokenSource.CreateLinkedTokenSource(d.stop.Token, sp.GetCancelToken()))
+                var sp=Spawner() ?? throw new InvalidOperationException("Waiting for active BotSpawner");
+                var creator=BotFactory.GetValue(sp) as IBotCreator ?? throw new InvalidOperationException("Bot creator unavailable");
+                using(var cancel=CancellationTokenSource.CreateLinkedTokenSource(attempt.Token,sp.GetCancelToken()))
                 {
-                    var token = cancel.Token;
-                    var group = new BotSpawnParams { ShallBeGroup = new ShallBeGroupParams(true, false, 4) };
-                    var request = new GetProfileDataParams(EPlayerSide.Savage, WildSpawnType.pmcBot, d.difficulty, Math.Max(1, d.spawn), group, false);
-                    var batch = await BotCreationData.Create(request, creator, 4, sp);
-                    token.ThrowIfCancellationRequested();
-                    if (!Current(d))
-                        return;
-                    if (batch?.Profiles == null || batch.Profiles.Count != 4 ||
-                        batch.Profiles.Any(x => x == null || string.IsNullOrWhiteSpace(x.Id) || x.Id == local.ProfileId) ||
-                        batch.Profiles.Select(x => x.Id).Distinct().Count() != 4)
-                        throw new InvalidOperationException("Need four unique profiles");
-                    string groupId = Singleton<ItemFactory>.Instance.NextId.ToString();
-                    for (int i = 0; i < 4; i++)
-                        Fixtures.Apply(batch.Profiles[i], i, groupId,d.difficulty);
-                    var resources = batch.Profiles.SelectMany(p => p.GetAllPrefabPaths(false)).Distinct().ToArray();
-                    var factory = Singleton<ObjectsFactory>.Instance ?? throw new InvalidOperationException("No ObjectsFactory");
-                    await factory.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local, resources, null, null, token);
-                    token.ThrowIfCancellationRequested();
-                    if (!Current(d))
-                        return;
-                    d.spawner = sp;
-                    d.data = batch;
-                    d.state.Roster.UnionWith(batch.Profiles.Select(x => x.Id));
-                    for (int i = 0; i < 4; i++)
-                        d.roles[batch.Profiles[i].Id] = i;
-                    d.ready = true;
-                    Trace(d, "READY 4/4");
-                    Logger.LogInfo("NOC ready: four profiles, four kits, 40 grenades");
+                    var token=cancel.Token;
+                    void RequireCurrent()
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (!Owns() || !Current(d)) throw new OperationCanceledException();
+                    }
+                    RequireCurrent();
+                    // A timed-out pool load can be resumed with the same four outfitted profiles.
+                    var batch=ReferenceEquals(d.spawner,sp) ? d.data : null;
+                    if (batch==null)
+                    {
+                        var group=new BotSpawnParams { ShallBeGroup=new ShallBeGroupParams(true,false,4) };
+                        var request=new GetProfileDataParams(EPlayerSide.Savage,WildSpawnType.pmcBot,d.difficulty,Math.Max(1,d.spawn),group,false);
+                        if (!d.individual)
+                        {
+                            Phase(d,"PROFILES x4",30);
+                            batch=await BotCreationData.Create(request,creator,4,new RequestToken(token));
+                            RequireCurrent();
+                        }
+                        else
+                        {
+                            // Fall back to the cancellable single-profile path. Still submit ONE group of four.
+                            batch=new BotCreationData(request);
+                            var profiles=new List<Profile>(4);
+                            for(int i=0;i<4;i++)
+                            {
+                                Phase(d,"PROFILE #"+(i+1),20);
+                                var profile=await creator.GenerateProfile(batch,token,true);
+                                RequireCurrent();
+                                profiles.Add(profile);
+                            }
+                            batch.AddProfiles(profiles);
+                        }
+                        if (batch?.Profiles==null || batch.Profiles.Count!=4 ||
+                            batch.Profiles.Any(x=>x==null || string.IsNullOrWhiteSpace(x.Id) || x.Id==local.ProfileId || d.previousProfiles?.Contains(x.Id)==true) ||
+                            batch.Profiles.Select(x=>x.Id).Distinct().Count()!=4)
+                            throw new InvalidOperationException("Need four unique profiles");
+                        Phase(d,"KIT x4",30);
+                        string groupId=Singleton<ItemFactory>.Instance.NextId.ToString();
+                        for(int i=0;i<4;i++) Fixtures.Apply(batch.Profiles[i],i,groupId,d.difficulty);
+                        d.spawner=sp;
+                        d.data=batch;
+                    }
+                    var resources=batch.Profiles.SelectMany(p=>p.GetAllPrefabPaths(false)).Distinct().ToArray();
+                    var factory=Singleton<ObjectsFactory>.Instance ?? throw new InvalidOperationException("No ObjectsFactory");
+                    Phase(d,"POOL "+resources.Length+(d.urgent?" Immediate":" General"),45);
+                    await factory.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid,
+                        ObjectsFactory.AssemblyType.Local,resources,
+                        d.urgent ? Diz.Jobs.JobYieldPriority.Immediate : Diz.Jobs.JobYieldPriority.General,null,token);
+                    RequireCurrent();
+                    if (!ReferenceEquals(sp,Spawner()))
+                        throw new InvalidOperationException("BotSpawner changed");
+                    d.state.Roster.UnionWith(batch.Profiles.Select(x=>x.Id));
+                    for(int i=0;i<4;i++) d.roles[batch.Profiles[i].Id]=i;
+                    d.ready=true;
+                    Trace(d,"READY 4/4");
+                    Logger.LogInfo($"NOC ready: four profiles, four kits, 40 grenades / T+{Time.time-d.start:F1}s / prepared in {Time.unscaledTime-d.preparingSince:F1}s");
                 }
             }
-            catch (OperationCanceledException) { if (mission == d) d.prepareAfter = Time.time - d.start + 15; }
-            catch (Exception e) { if (mission == d) { Logger.LogWarning("NOC prepare: " + e); d.prepareAfter = Time.time - d.start + 25; } }
-            finally { d.loading = false; }
+            catch(Exception e)
+            {
+                if (Owns())
+                {
+                    int delay=d.manual ? 5 : e is OperationCanceledException ? 15 : 25;
+                    d.prepareAfter=Time.time-d.start+delay;
+                    d.wait=$"Prepare / {d.phase} / {e.Message} / retry {delay}s";
+                    Trace(d,d.wait);
+                    Logger.LogWarning("NOC prepare: "+e);
+                }
+            }
+            finally
+            {
+                if (d.attempt==attempt)
+                {
+                    d.attempt=null;
+                    d.loading=false;
+                    attempt.Dispose();
+                }
+            }
         }
         void TickOperation()
         {
@@ -194,21 +317,26 @@ namespace Nocturne
             }
             if (!Current(d) || d.state.Revenge && !revenge.Value)
             {
+                SkipDispatch("Cancelled / player or squad unavailable");
                 LeaveOperation();
                 return;
             }
 
             float t = Time.time - d.start;
-            if (!d.state.Revenge && !d.announced)
+            if (!d.manual && !d.state.Revenge && !d.announced)
             {
                 d.spawn = times[d.map].Value * 60;
                 if (d.spawn <= 0)
                 {
+                    SkipDispatch("Timer off");
                     LeaveOperation();
                     return;
                 }
             }
-            float ahead = announcement.Value && d.voice ? Math.Max(lead.Value, d.voice.length + .4f) : 0;
+            CheckPreparation(d,t);
+            if (d.suspended) return;
+            bool requested=announcement.Value && loudness.Value>0;
+            float ahead=requested ? Math.Max(lead.Value,d.voice ? d.voice.length+.4f : 14f) : 0;
             if (!d.ready && !d.loading && t >= Math.Max(d.prepareAfter, d.spawn - ahead - 30))
                 _ = Prepare(d);
             if (!d.ready)
@@ -221,29 +349,26 @@ namespace Nocturne
                 if (!Pick(d, out d.previewZone, out d.preview))
                 {
                     d.alertAt = t + 5;
+                    AwaitPositions(d);
                     return;
                 }
+                d.wait = null;
                 d.anchor = d.preview[0].Position;
                 Trace(d, "PLANNED / " + (d.intendedExit ?? "native"));
                 d.announced = true;
                 d.alertAt = t;
-                if (announcement.Value && d.voice)
+                d.lastAlert = Math.Max(d.spawn, t);
+                if (requested && !d.voice)
                 {
-                    pa.volume = loudness.Value;
-                    pa.clip = d.voice;
-                    pa.Play();
-                    Trace(d, "ALERT");
-                    if (spatial.Value && horn)
-                    {
-                        horn.transform.position = d.anchor + Vector3.up * 3;
-                        horn.volume = loudness.Value * .22f;
-                        horn.clip = d.voice;
-                        horn.PlayDelayed(.086f);
-                    }
+                    Guard(RestoreAnnouncements);
+                    d.voice=ForRaid(d.state);
                 }
-                d.lastAlert = Math.Max(d.spawn, t + ahead);
+                if (requested && d.voice) BeginAlert(d,t);
+                else AlertNote(d, !announcement.Value ? "OFF" : loudness.Value<=0 ? "MUTED" : "NO CLIP",true);
             }
-            if (!d.announced || t < d.lastAlert || pa.isPlaying)
+            if (!d.announced) return;
+            MonitorAlert(d,t);
+            if (t < d.lastAlert || (pa && pa.isPlaying && t < d.lastAlert + 3))
                 return;
             var zone = d.previewZone;
             var points = d.preview;
@@ -255,17 +380,18 @@ namespace Nocturne
             if (!reuse && !Pick(d, out zone, out points))
             {
                 d.lastAlert = t + 5;
-                Logger.LogWarning("NOC waiting for a valid group spawn in " + d.map);
+                AwaitPositions(d);
                 return;
             }
             // One group through the game's normal spawner, never four independent waves.
+            d.wait = null;
             d.anchor = points[0].Position;
             d.launchedAt = Time.time;
             d.spawned = true;
             Trace(d, reuse ? "DISPATCH / cached" : "DISPATCH / reselected");
             // Once submitted, a delayed callback may still register a bot. Never resubmit the batch.
             try { d.spawner.SpawnBotsInZoneOnPositions(points, zone, d.data, bot => Joined(d, bot)); }
-            catch { Trace(d, "SPAWNER ERROR"); throw; }
+            catch (Exception e) { d.wait = "SPAWNER ERROR / " + e.Message; Trace(d, d.wait); throw; }
             finally { d.data = null; }
             Logger.LogInfo($"NOC dispatched {zone.NameZone} at {t:F1}s");
         }
@@ -303,8 +429,8 @@ namespace Nocturne
             selected = null;
             float best = float.MaxValue;
             var zones = OpenZones(d);
-            if (zones == null)
-                return false;
+            if (zones == null || zones.Length == 0) { d.search = "zones=0"; return false; }
+            int eligible = 0, anchors = 0, navigable = 0;
             Vector3? route = null;
             try
             {
@@ -313,15 +439,18 @@ namespace Nocturne
             catch (Exception e) { Logger.LogWarning("NOC anchor " + e.Message); }
             foreach (var z in zones)
             {
-                if (!z || !Operation.MaySpawn(d.map, z.NameZone, d.state.Revenge) || z.SpawnPoints == null)
+                if (!z || !Operation.MaySpawn(d.map, z.NameZone, d.state.Revenge || d.manual) || z.SpawnPoints == null)
                     continue;
+                eligible++;
                 foreach (var point in z.SpawnPoints)
                 {
                     if (point == null || point.IsSnipeZone || point.SpawnBlocked)
                         continue;
+                    anchors++;
                     float dist = Vector3.Distance(local.Position, point.Position);
                     if (dist < 15 || !NavMesh.SamplePosition(point.Position, out var near, 2f, NavMesh.AllAreas))
                         continue;
+                    navigable++;
                     float cost = Math.Abs(dist - (d.state.Revenge ? 48 : 78)) + (float)dice.NextDouble() * 18;
                     if (route.HasValue)
                         cost = Vector3.Distance(near.position, route.Value) + (float)dice.NextDouble() * 16 + cost * .12f;
@@ -333,10 +462,11 @@ namespace Nocturne
                     if (cost >= best)
                         continue;
                     var candidates = new List<ISpawnPoint> { point };
-                    for (int i = 0; i < 16 && candidates.Count < 4; i++)
+                    // Include a second, tighter fan for narrow corridors (Labs).
+                    for (int i = 0; i < 32 && candidates.Count < 4; i++)
                     {
                         float phi = i * 2.399963f;
-                        float r = 2f + .25f * i;
+                        float r = i < 16 ? 2f + .25f * i : 1.5f + .55f * (i % 5);
                         Vector3 want = near.position + new Vector3(Mathf.Cos(phi) * r, 0, Mathf.Sin(phi) * r);
                         if (!NavMesh.SamplePosition(want, out var pos, 1.3f, NavMesh.AllAreas) ||
                             Mathf.Abs(pos.position.y - near.position.y) > 1.1f ||
@@ -366,6 +496,8 @@ namespace Nocturne
                     selected = candidates;
                 }
             }
+            if (selected == null)
+                d.search = $"zones={eligible}/{zones.Length} anchors={anchors} nav={navigable}";
             return selected != null;
         }
         static void DeathCredit(Player __instance)
@@ -387,7 +519,8 @@ namespace Nocturne
             var id = __instance.ProfileId;
             if (d.state.Death(id))
             {
-                d.registered.Add(id);
+                // Death can arrive before the spawner's join callback.
+                if (d.registered.Add(id)) app.ConfirmSweep(d);
                 app.Trace(d, $"DOWN {d.state.Dead.Count}/4");
                 app.Logger.LogInfo($"NOC confirmed down {d.state.Dead.Count}/4");
                 if (d.state.Eliminated)

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NuGetAudit>false</NuGetAudit>
+    <LocalCore Condition="'$(LocalCore)'==''">$(SPT)/SPT_Runtime</LocalCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Client/LiveModels.cs" />
+    <Compile Include="../Shared.cs" />
+    <Compile Include="../Client/FeedSettings.cs" />
+    <Compile Include="../Client/WardrobeSync.cs" />
+    <Compile Include="../Client/KitRequest.cs" />
+    <Compile Include="../Client/ModelReceipt.cs" />
+    <Reference Include="$(LocalCore)/0Harmony.dll;$(LocalCore)/MonoMod*.dll;$(LocalCore)/Mono.Cecil*.dll" />
+  </ItemGroup>
+</Project>

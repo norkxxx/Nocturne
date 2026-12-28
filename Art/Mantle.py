@@ -63,8 +63,12 @@ def shellpt(j,u,f,lift=0):
  return p+q*lift
 for j in range(3):
  # Smooth radii and a distinct, double-bevelled lower cut.
- us=[k/6 for k in range(-36,37)]
+ us=[k/11 for k in range(-66,67)]
  fs=[0,.04,.11,.18,.24,.29,.34,.395,.45,.51,.57,.63,.70,.77,.84,.91,.95,.966,.985,1]
+ fs=sorted(fs+[(a+b)/2 for a,b in zip(fs,fs[1:]) if b-a>.04])
+ if distant:
+  us=[k/2 for k in range(-12,13)]
+  fs=[0,.12,.33,.51,.73,.85,.96,1]
  def shell(u,f,v=0):return shellpt(j,u,f,v)
  g=[[shell(u,f, -1.32 if f==1 else -.25 if f==.985 else 0) for f in fs] for u in us]
  def inward(p):return V((-p.x,-max(0,p.y-(60,24,-15)[j])*.61,-p.z)).normalized()
@@ -79,6 +83,14 @@ for j in range(3):
  cord([shell(u,.967,.01) for u in us],.51,3,5)
  for s in [-1,1]:
   cord([shell(6*s,f,.12) for f in fs],.86,3,6)
+  # Turned armour hems, narrow fluted recess and independent inner lips.
+  if j>0:
+   inset=[[shell(s*(.31+u*2.24),f+.036*u,h) for u in (0,.18,.45,.75,1)]
+          for f,h in ((.61,.14),(.65,1.48),(.80,1.77),(.86,.43))]
+   edgegrid(inset,3,0,0,1,inward)
+   cord(inset[2],.64,3,6)
+  for t in (.65,.707,.764):
+   cord([shell(s*(3.28+.67*i/8),t+.061*i/8,1) for i in range(9)],.94,14,6)
   # Narrow pressed return at the shoulder seam and two countersunk fasteners per side.
   if j==0:
    # Cloth-facing strip turns from the cap into the inner fixing.

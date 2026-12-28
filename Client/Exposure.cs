@@ -11,7 +11,6 @@ namespace Nocturne
         public void Request(Action<float> target)
         {
             sample=target;
-            enabled=true;
         }
         void OnDisable()
         {
@@ -19,18 +18,21 @@ namespace Nocturne
             sample=null;
             action?.Invoke(-1);
         }
-        void OnRenderImage(RenderTexture src, RenderTexture dst)
+        // Never join Unity's image-effect chain. Adding/removing a pass on
+        // sample frames changes the final render target's Y orientation.
+        void OnPostRender()
         {
-            Graphics.Blit(src,dst);
             var done=sample;
             sample=null;
             if (done==null) return;
             RenderTexture tmp=null;
             var old=RenderTexture.active;
+            // Direct backbuffer or unresolved MSAA: stay at manual brightness.
+            if(!old || old.antiAliasing>1){done(-1);return;}
             try
             {
                 tmp=RenderTexture.GetTemporary(32,18,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
-                Graphics.Blit(src,tmp);
+                Graphics.Blit(old,tmp);
                 var hold=tmp;
                 AsyncGPUReadback.Request(hold,0,TextureFormat.RGBA32, request =>
                 {
@@ -63,7 +65,6 @@ namespace Nocturne
             {
                 if(tmp) RenderTexture.ReleaseTemporary(tmp);
                 RenderTexture.active=old;
-                enabled=false;
             }
         }
     }

@@ -7,6 +7,7 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.Server.Core.Helpers.Commerce;
+using SPTarkov.Server.Core.Services.Ragfair;
 using HarmonyLib;
 using System.Text;
 using System.Globalization;
@@ -120,12 +121,15 @@ internal static class Offers
 }
 
 [Injectable(TypePriority=OnLoadOrder.PostLoad+9999)]
-public sealed class Compatibility(IReadOnlyList<SptMod> mods,TradersTable traders,TemplateTable db,ISptLogger<Compatibility> log):IOnLoad
+public sealed class Compatibility(IReadOnlyList<SptMod> mods,TradersTable traders,TemplateTable db,RagfairOfferService market,ISptLogger<Compatibility> log):IOnLoad
 {
     public Task OnLoadAsync(CancellationToken token)
     {
         try {
             var sb=new StringBuilder("NOCTURNE 1.0.0   /   SERVER   /   "+DateTime.UtcNow.ToString("u",CultureInfo.InvariantCulture)+"\n");
+            var access = ServerAccess.Solo(mods) ? "standalone SPT" : "locked (Fika or unknown host)";
+            log.Info("[NOCTURNE] Solo controls: " + access);
+            sb.AppendLine("Solo controls: " + access);
             sb.AppendLine("Core "+typeof(SptMod).Assembly.GetName().Version);
             sb.AppendLine(ModInventory.Compare(mods.Where(m=>m.ModMetadata!=null).Select(m=>(m.ModMetadata.ModGuid,m.ModMetadata.Version.ToString()))));
             int warnings=0;
@@ -138,9 +142,29 @@ public sealed class Compatibility(IReadOnlyList<SptMod> mods,TradersTable trader
                 warnings+=issues.Count;
             }
             foreach(int n in Offers.Roots.Concat(new[]{8,60,61,62})){
-                if(!db.Items.TryGetValue(Kit.Id(n),out var t)||t.Properties?.CanSellOnRagfair!=false){
+                if(!db.Items.TryGetValue(Kit.Id(n),out var t)||t.Properties?.CanSellOnRagfair!=Flea.Catalog.ContainsKey(Kit.Id(n))){
                     sb.AppendLine("WARN template missing or flea flag changed "+n);warnings++;
                 }
+            }
+            var active=new HashSet<MongoId>();
+            int listings=0;
+            foreach(var lot in market.GetOffers()){
+                if(lot.CreatedBy!=OfferCreator.FakePlayer || lot.Items is not {Count:>0} || lot.Quantity<=0)continue;
+                var id=lot.Items[0].Template;
+                if(!Flea.Catalog.TryGetValue(id,out var n))continue;
+                active.Add(id);
+                listings++;
+                var (min,max)=Flea.Bounds(Market.Current[Market.Code(n)][0]);
+                var first=lot.Requirements?.FirstOrDefault();
+                if(first?.TemplateId!=new MongoId(Offers.Rub) || first.Count is not double cash ||
+                   cash<min || cash>max || lot.RequirementsCost!=cash || lot.SummaryCost!=cash ||
+                   lot.SellInOnePiece==true || lot.Requirements!.Count()!=1){
+                    sb.AppendLine($"WARN flea price or currency / template {n}");warnings++;
+                }
+            }
+            sb.AppendLine($"Flea / {active.Count}/{Flea.Catalog.Count} templates / {listings} generated lots");
+            foreach(var (id,n) in Flea.Catalog)if(!active.Contains(id)){
+                sb.AppendLine($"WARN missing flea offer / template {n}");warnings++;
             }
             var method=AccessTools.Method(typeof(TradeHelper),nameof(TradeHelper.BuyItem));
             var info=method==null?null:Harmony.GetPatchInfo(method);

@@ -1,3 +1,4 @@
+using Transport=SPT.Common.Http.RequestHandler;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.InputSystem;
@@ -27,7 +28,7 @@ public partial class Plugin
     {
         var p=new DeskCanvas();
         var pages=new List<object>();
-        Check(Enum.GetValues<Dial>().Length==39&&Desk.Specs.Length==39,"expected controls");
+        Check(Enum.GetValues<Dial>().Length==40&&Desk.Specs.Length==40,"expected controls");
         foreach(bool ru in new[]{true,false}){
             var d=new Desk(ru){WeaponName="Mk47",WeaponCount=3,Allowed=true,CurrentFPS=73,Cap=960,Used=451,
                 Memory=1241,Remaining=2,CanReset=true,Raid=true,Status="",Buttons="T  /  RightBracket"};
@@ -71,21 +72,21 @@ public partial class Plugin
                     }
                 }
             }
-            d.Page=4;d.Set(Dial.Health,0);d.Set(Dial.Night,160);d.Defaults();
-            Check(d.Changes==1&&!d.On(Dial.Health)&&d.Get(Dial.Night)==15,"scoped defaults");
+            d.Page=4;d.Set(Dial.Health,1);d.Set(Dial.Night,160);d.Defaults();
+            Check(d.Changes==1&&d.On(Dial.Health)&&d.Get(Dial.Night)==15,"scoped defaults");
             d.Set(Dial.Early,3599);Check(d.Get(Dial.Late)==3600,"late follows early");
             d.Set(Dial.Late,-7);Check(d.Get(Dial.Early)==10,"early follows late");
             d.Set(Dial.Volume,float.NaN);Check(d.Get(Dial.Volume)==.65f,"NaN");
         }
         if(args.Length>0)File.WriteAllText(args[0],JsonSerializer.Serialize(pages,new JsonSerializerOptions{IncludeFields=true}));
-        Console.WriteLine("All 39 controls, 8 sections, 2 secondary views, RU/EN, hit tests and drafts OK.");
+        Console.WriteLine("All 40 controls, 8 sections, 2 secondary views, RU/EN, hit tests and drafts OK.");
     }
     static void Cycles(string temp)
     {
         string path=Path.Combine(temp,"cycle.txt");
         File.WriteAllText(path,"2\r\n");
         var old=SweepFile.Read(path);old.Begin(true);
-        Check(old.Stage==2&&old.Remaining==1&&old.Length==3,"legacy state");
+        Check(old.Stage==2&&old.Remaining==2&&old.ConfirmArrival(4)&&old.Remaining==1&&old.Length==3,"legacy state");
         foreach(int length in Enumerable.Range(1,12)){
             var op=new Operation(0);op.Begin(true);
             foreach(string k in new[]{"a","b","c","d"})op.Roster.Add(k);
@@ -93,7 +94,7 @@ public partial class Plugin
             for(int stage=1;stage<=length;stage++){
                 SweepFile.Write(path,op.Remaining,op.Length);op=SweepFile.Read(path);
                 op.Begin(false);Check(!op.Revenge&&op.Remaining==length-stage+1,"suspended");
-                op.Begin(true);Check(op.Revenge&&op.Stage==stage&&op.Remaining==length-stage,"raid count");
+                op.Begin(true);Check(op.Revenge&&op.Stage==stage&&op.Remaining==length-stage+1&&op.ConfirmArrival(4)&&op.Remaining==length-stage,"raid count");
                 Check(op.VoiceSlot==(stage>3?0:stage),"voice fallback");
             }
             op.Begin(true);Check(!op.Revenge,"back to normal");
@@ -110,22 +111,42 @@ public partial class Plugin
         app=this;local=null;god.Value=inherited;InitDesk();
         Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
         void Frame(KeyCode k=KeyCode.None){Time.unscaledTime+=.02f;Input.next=k;RunDesk();Input.next=KeyCode.None;}
+        var session=Comfort.Common.Singleton<EFT.UI.TarkovApplication>.Instance;
+        var character=session.Profile;
+        session.Profile=null;
         Frame(KeyCode.Insert);
         Check(desk!=null&&veil.live&&Cursor.visible&&Cursor.lockState==CursorLockMode.None,"open and unlock");
-        Check(Enumerable.Range(0,4).All(i=>desk.On((Dial)i)==inherited),"migration from God mode");
-        Check(wires.Distinct().Count()==39,"distinct F12 entries");
+        var canvas=new DeskCanvas();Geometry(canvas,desk);
+        var button=canvas.Hits.Single(z=>z.action==ActionId.GiveKit);
+        Check(canvas.At(124,626)>=0&&button.Press(desk,124)==ActionId.GiveKit&&desk.KitAvailable,"kit action even without a menu profile");
+        Check(canvas.Hits.Single(z=>z.action==ActionId.VerifyClothes).Contains(124,668),"uniform check hitbox");
+        var calls=Transport.Calls;GiveKit();GiveKit();Geometry(canvas,desk);
+        Check(!canvas.Hits.Any(z=>z.action==ActionId.VerifyClothes),"verify blocked during kit");
+        Check(Transport.Calls==calls+1&&desk.KitPending&&!canvas.Hits.Any(z=>z.action==ActionId.GiveKit),"one request");
+        Transport.Result.SetResult("noc-ok-0");TickKit();GiveKit();
+        Check(!desk.KitPending&&desk.Feedback.Length>0&&Transport.Calls==calls+1,"already-owned feedback and debounce");
+        Time.unscaledTime+=2.1f;GiveKit();Transport.Result.SetResult("noc-ok-1");TickKit();
+        Check(Transport.Calls==calls+2,"next click");
+        session.Profile=character;
+        Check(desk.On(Dial.Health)==inherited && Enumerable.Range(1,6).All(i=>!desk.On((Dial)i)),"independent solo defaults");
+        var reset = new Desk(false);
+        foreach (var toggle in new[]{Dial.Health,Dial.Weight,Dial.Food,Dial.Stamina,Dial.Bonus,Dial.Shield,Dial.Wear,Dial.Workshop}) {
+            reset.Page=Desk.Specs[(int)toggle].tab; reset.Set(toggle,1); reset.Defaults();
+            Check(!reset.On(toggle),"reset off "+toggle);
+        }
+        Check(wires.Distinct().Count()==40,"distinct F12 entries");
         Check(wires.Select(w=>Convert.ToSingle(w.BoxedValue)).Skip(4).SequenceEqual(Desk.Specs.Skip(4).Select(s=>s.initial)),"F12 defaults");
         var cmd=new List<ECommand>{ECommand.Shoot,ECommand.EndShooting,ECommand.Move,ECommand.ReleaseTactical};
         float[] axes={.5f,-1};
         PanelCommands(cmd,ref axes);Check(axes.All(z=>z==0)&&cmd.SequenceEqual([ECommand.EndShooting,ECommand.ReleaseTactical]),"block and release");
-        desk.Set(Dial.Weight,inherited?0:1);desk.Set(Dial.Workshop,1);
+        desk.Set(Dial.Weight,1);desk.Set(Dial.Workshop,1);
         desk.Set(Dial.Skill,1);desk.Set(Dial.Signal,1.5f);desk.Set(Dial.Length,11);
         Config.Fail=true;
         try{ApplyDesk();throw new Exception("should fail");}catch(IOException){}
         Check(!twisted.Value&&skill.Value==3&&Config.SaveOnConfigSet&&desk.Changes==5,"rollback");
         Config.Fail=false;ApplyDesk();
         Check(Config.Count==1&&twisted.Value&&SelectedDifficulty()==BotDifficulty.normal&&sensitivity.Value==1.5f&&sweepLength.Value==11,"typed batch");
-        Check(ignoreLoad.Value!=inherited&&rations.Value==inherited&&god.Value==inherited&&endurance.Value==inherited,"independent");
+        Check(ignoreLoad.Value&&!rations.Value&&god.Value==inherited&&!endurance.Value,"independent");
         desk.Set(Dial.Volume,.31f);Listen(2);Frame();
         Check(audition.clip==sweepVoice[0]&&audition.volume==.31f&&loudness.Value==.65f&&!pa.isPlaying,"preview isolated");
         pa.isPlaying=true;Frame();Check(!audition.isPlaying,"live PA priority");
@@ -138,6 +159,7 @@ public partial class Plugin
         desk.Page=2;SwitchPage();Check(desk.WeaponName=="stash"&&desk.Allowed,"stash outside raid with game cursor");
         PanelInventory().Stash.Contents.Clear();HideDesk();
         local=new Player();Frame(KeyCode.T);
+        GiveKit();Check(Transport.Calls==calls+2,"kit blocked in raid");
         Check(!((Player.FirearmController)local.HandsController).Pressed,"unlatch trigger");
         var eq=local.Inventory.Equipment;
         eq.Slots[EquipmentSlot.Headwear]=new(new Item{StringTemplateId="helmet"});
@@ -164,6 +186,21 @@ public partial class Plugin
         autoBudget.Value=true;rate=30;Check(NextBudget()==480,"half frame rate");
         rate=12;Check(NextBudget()==240,"floor");rate=140;Check(NextBudget()==960,"cap");
         HideDesk();local=null;
+        Time.unscaledTime+=3;Frame(KeyCode.T);
+        GiveKit();
+        var delayed=Transport.Result;
+        var token=kitClick;
+        Time.unscaledTime+=21;TickKit();
+        Check(!desk.KitPending&&desk.KitAvailable&&desk.Feedback.Contains("20"),"no permanent disabled button");
+        GiveKit();
+        Check(token!=null&&token==kitClick&&desk.KitPending,"retry uses prior delivery receipt");
+        delayed.SetResult("noc-ok-2");
+        HideDesk();Transport.Result.SetResult("noc-ok-2");TickKit();
+        Frame(KeyCode.T);
+        Check(kitClick==null&&desk.Feedback.Length>0,"receipt received with menu closed");
+        Time.unscaledTime+=3;GiveKit();Transport.Result.SetResult("noc-no-profile");TickKit();
+        Check(desk.Feedback.Contains(desk.Ru?"Профиль":"Profile"),"server-side profile feedback");
+        HideDesk();
     }
     public static void Main(string[] args)
     {

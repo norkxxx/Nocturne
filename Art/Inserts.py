@@ -5,7 +5,7 @@ for label in ('hard','soft'):
  hard=label=='hard'
  border=[(-71,155),(71,155),(115,113),(125,88),(125,-119),(109,-150),
          (91,-155),(-91,-155),(-109,-150),(-125,-119),(-125,88),(-115,113)]
- outline=round_path([(x,y,0) for x,y in border],11 if hard else 18,3,True)
+ outline=round_path([(x,y,0) for x,y in border],11 if hard else 18,5,True)
  def step(scale,depth):
   return [(p.x*scale,p.y*scale,depth) for p in outline]
  loops=[(.91,-14),(.975,-11),(1,-5),(1,8),(.985,11),(.96,12),(.938,12),(.912,18),(.882,20)]
@@ -47,3 +47,22 @@ for label in ('hard','soft'):
    pillow(0,3,-4,45,33,12,2,5,3,False)
    clothband(0,-2,5,38,19,6,5)
    for e in (-1,1):box(16*e,0,8.35,1.4,15,1,13,.28)
+ # Rear cushion, perimeter binding and a flexible extraction strap. No
+ # interference with wear decals on the opposite face.
+ with frame(yaw=180):
+  cord(step(.838,14.2),1.25,2 if hard else 13,7,True)
+  for s in (-1,1):
+   for j in range(3):
+    with frame(s*53,65-j*69,14.7,roll=s*4):
+     pillow(0,0,0,75,56,4.2,2 if hard else 5,11,1.3,False)
+     for y in (-10,0,10):cord([(-28,y,2.1),(0,y,2.6),(28,y,2.1)],.85,5 if hard else 13)
+  clothband(0,110,15.2,76,21,5)
+  for s in (-1,1):
+   for k in (-4,0,4):box(s*26+k,110,18.05,1,16,1,13,0)
+ if hard:
+  for s in (-1,1):
+   for x in (94,97):
+    seam([(s*x,54,20.45),(s*x,23,20.57),(s*(x-13),9,20.48),(s*(x-13),-47,20.44),(s*x,-60,20.46),(s*x,-86,20.43)],.71,3 if x==94 else 2)
+ else:
+  for y in (-76,25,93):
+   lockstitch([(-88,y-12,20.61),(0,y,20.61),(89,y+11,20.61)],.62,5.6)

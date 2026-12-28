@@ -1,4 +1,6 @@
 using UnityEngine;
+using EFT;
+using EFT.Customization;
 using EFT.InventoryLogic;
 namespace Nocturne;
 public partial class Plugin
@@ -94,6 +96,25 @@ public partial class Plugin
         Check(app.pixels==null && Request(plate).Sprite==deep.Sprite && ImageConversion.reads==reads,"atlas idle release");
         plate.dim=new(){X=2,Y=3};Verify(Request(plate).Sprite.texture,2,3);
         Check(ImageConversion.reads==reads+1,"lazy reload");
+        ClothingIcon Suit(string id,EBodyModelPart part,int w,int h)
+        {
+            ClothingIcon icon=null;
+            bool stock=UniformIcon(new CustomizationClothing(id,part),new IntVec2{X=w,Y=h},ref icon);
+            Check(stock==(icon==null),"clothing hook result");
+            return icon;
+        }
+        foreach(var (id,part,tile) in new[]{(82,EBodyModelPart.Body,5),(83,EBodyModelPart.Feet,6)})
+        {
+            foreach(var size in new[]{98,123,256,512})
+            {
+                int effective=size==512?256:size;
+                var a=Suit(Kit.Id(id),part,size,size);
+                Check(a?.Sprite?.texture?.width==effective,"clothing size");
+                Check(a.Sprite==Suit(Kit.Id(id),part,size,size).Sprite,"stable wardrobe sprite");
+                Check(a.Sprite.texture.samples.SequenceEqual(IconLayout.Raster(atlas,sw,sh,tile,effective,effective)),"correct uniform art");
+            }
+            Check(Suit("ordinary",part,100,100)==null && Suit(Kit.Id(id),EBodyModelPart.Hands,100,100)==null,"no donor override");
+        }
         app.ClearIcons();
         Check(app.sprites.Count==0 && app.pixels==null && !blank.Sprite && !blank.Sprite.texture,"cleanup");
         Console.WriteLine("Icons / PNG decoded, 12 distinct tiles and clearance tag, 43 template IDs, Q4, wear variants, 64 sizes, cleanup. Unity boundary simulated.");

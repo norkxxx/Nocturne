@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using EFT;
 using EFT.CameraControl;
 using EFT.Ballistics;
-using BSG.CameraEffects;
+using EFT.InventoryLogic;
+using NightCamera=BSG.CameraEffects.NightVision;
+using HeatCamera=global::ThermalVision;
 using UnityEngine;
 using Path = Nocturne.Kit.Path;
 using Span = Nocturne.Q4Signal.Span;
@@ -11,12 +13,30 @@ using Strip = Nocturne.Q4Signal.Strip;
 namespace Nocturne
 {
     // The local Q4 only. Cache allocation and UI layout, never line of sight.
-    internal sealed class Fusion
+    internal sealed partial class Fusion
     {
-        NightVision nv;
+        readonly ThermalChannel channel=new ThermalChannel();
+        HeatCamera heat;
+        NightCamera nightEffect;
+        readonly Q4Night nightChannel=new Q4Night();
+        bool assisted;
+        internal bool Infrared {get;set;}
+        internal bool Assisted=>assisted && nightChannel.Active;
+        internal bool NightRunning=>!assisted && nightChannel.Active;
+        internal bool Running=>channel.Active || Assisted;
+        internal int VisibleCount=>used;
+        internal int CandidateCount{get;private set;}
+        internal float Gain=>nightEffect?nightChannel.Level:channel.Level;
+        internal int ThermalFloor { set { channel.Floor=Mathf.Clamp(value,12,84); } }
+        internal bool ReversePalette { set { channel.Reverse=value; } }
+        float warnAfter;
+        void Missing(string why){
+            if(Time.unscaledTime<warnAfter)return;
+            warnAfter=Time.unscaledTime+10;
+            Debug.LogWarning("NOCTURNE / Q4 thermal unavailable: "+why);
+        }
         Camera camera;
-        float original, originalNoise, originalMask, sampleTime, deadline, gain=1, desired=1;
-        Color originalColor;
+        float sampleTime,deadline,gain=1,desired=1;
         Exposure probe;
         bool pending, automatic;
         int serial, used, frame;
@@ -33,7 +53,7 @@ namespace Nocturne
         float signal=1;
         internal int CachedPlanes=>displays.Count;
         internal int UsedRays {get;private set;}
-        struct Candidate { internal Player player; internal float distance; }
+        struct Candidate { internal Component target; internal PlayerBones bones; internal Stand dummy; internal bool practice; internal float distance; }
         struct History { internal Span area; internal int frame; internal float time; }
         sealed class Display
         {
@@ -46,22 +66,15 @@ namespace Nocturne
             {
                 if (!texture)
                 {
-                    bool alpha=SystemInfo.SupportsTextureFormat(TextureFormat.Alpha8);
-                    texture=new Texture2D(Q4Signal.Plane.W,Q4Signal.Plane.H,alpha?TextureFormat.Alpha8:TextureFormat.RGBA32,false,true)
+                    // Alpha-only texture swizzles vary across backends. Provide
+                    // actual white RGB to IMGUI and vary just the coverage.
+                    texture=new Texture2D(Q4Signal.Plane.W,Q4Signal.Plane.H,TextureFormat.RGBA32,false,true)
                     { name="NOCTURNE / Q4", wrapMode=TextureWrapMode.Clamp, filterMode=FilterMode.Bilinear };
-                    if (!alpha)
-                    {
-                        rgba=new byte[mask.Pixels.Length*4];
-                        for(int i=0;i<rgba.Length;i++) rgba[i]=255;
-                    }
-                    else rgba=null;
+                    rgba=new byte[mask.Pixels.Length*4];
+                    for(int i=0;i<rgba.Length;i++) rgba[i]=255;
                 }
-                if (rgba!=null)
-                {
-                    for(int i=0;i<mask.Pixels.Length;i++) rgba[i*4+3]=mask.Pixels[i];
-                    texture.LoadRawTextureData(rgba);
-                }
-                else texture.LoadRawTextureData(mask.Pixels);
+                for(int i=0;i<mask.Pixels.Length;i++) rgba[i*4+3]=mask.Pixels[i];
+                texture.LoadRawTextureData(rgba);
                 texture.Apply(false,false);
                 var b=mask.Texture;
                 region=new Rect(b.Left,b.Top,b.W,b.H);
@@ -84,31 +97,25 @@ namespace Nocturne
             }
             probe=null;
         }
-        public void Reset()
+        public void Reset(bool stop=true,bool stopNight=true)
         {
             UsedRays=0;
-            if (ReferenceEquals(camera,null) && ReferenceEquals(nv,null) && !pending && used==0 && !probe) return;
+            if (ReferenceEquals(camera,null) && ReferenceEquals(heat,null) && !pending && used==0 && !probe) return;
             used=0;
             tracks.Clear();
+            ClearRange();
             queue.Clear();
             Array.Clear(unique,0,unique.Length);
             collected=0;
             CancelMeter();
-            var old=nv;
-            nv=null;
-            camera=null;
-            if (old && old.Color==Color.white && old.MaskSize==5)
-            {
-                old.Color=originalColor;
-                old.Intensity=original;
-                old.NoiseIntensity=originalNoise;
-                old.MaskSize=originalMask;
-                old.ApplySettings();
-            }
+            camera=null;heat=null;nightEffect=null;assisted=false;
+            try{channel.Restore(stop);}
+            finally{nightChannel.Restore(stopNight);}
         }
         public void Dispose()
         {
             Reset();
+            channel.Dispose();
             foreach(var d in displays) if (d.texture) UnityEngine.Object.Destroy(d.texture);
             displays.Clear();
         }
@@ -129,17 +136,26 @@ namespace Nocturne
             deadline=now+1.25f;
             sampleTime=now+.105f;
             int id=serial;
-            // Capture the displayed intensity, including the manual brightness multiplier.
-            float atGain=nv.Intensity;
+            // Low-rate measurement only. Ignore late replies from a different camera or mode.
+            bool isNight=nightEffect;
+            float atGain=isNight?nightChannel.Level:channel.Level;
+            bool ir=isNight && assisted;
+            float measuredAuto=gain;
             probe.Request(l =>
             {
                 if(serial!=id)return;
                 pending=false;
-                desired=Q4Signal.Target(l,atGain);
+                // NV intensity is a linear multiplier, unlike the White Hot ramp.
+                // Gain is applied on top of the selected manual exposure. In
+                // IR mode invert the automatic part only. Keep the low light
+                // boost bounded so hot reflectors do not wash out the room.
+                desired=ir ? Q4Signal.InfraredTarget(l,measuredAuto)
+                        : isNight ? (l<0 || !Q4Signal.Valid(l)?1:Mathf.Clamp(.19f*atGain/Mathf.Max(.01f,l),.32f,3.35f))
+                                : Mathf.Clamp(Q4Signal.Target(l,measuredAuto),.42f,1.6f);
                 if(l<0)sampleTime=Time.unscaledTime+1f;
             });
         }
-        Path Trace(Vector3 start, Vector3 finish, Player self, Player target)
+        Path Trace(Vector3 start, Vector3 finish, Player self, Component target)
         {
             Vector3 delta = finish - start;
             float d = delta.magnitude;
@@ -200,7 +216,7 @@ namespace Nocturne
         }
         // Real capsule orientation (a crouched or prone player is not a
         // column of vertical dots). Approximate non-capsule volumes conservatively.
-        bool ProjectCollider(Collider c,int parts,Player self,Player target,ref int rays,out Strip strip)
+        bool ProjectCollider(Collider c,int parts,Player self,Component target,ref int rays,out Strip strip)
         {
             strip=default;
             var bounds=c.bounds;
@@ -226,6 +242,11 @@ namespace Nocturne
                 var dir=ext.x>ext.y&&ext.x>ext.z? Vector3.right : ext.z>ext.y ? Vector3.forward:Vector3.up;
                 axis=dir*(Mathf.Max(ext.x,Mathf.Max(ext.y,ext.z))-radius);
             }
+            return ProjectPart(c,center,axis,radius,parts,self,target,ref rays,out strip);
+        }
+        bool ProjectPart(Collider c,Vector3 center,Vector3 axis,float radius,int parts,Player self,Component target,ref int rays,out Strip strip)
+        {
+            strip=default;
             if(!(radius>.001f && radius<.65f) || axis.sqrMagnitude>.8f)return false;
             var a=Project(center-axis);
             var b=Project(center+axis);
@@ -241,7 +262,7 @@ namespace Nocturne
             for(int j=0;j<samples;j++)
             {
                 var point=center+Strip.Row(j)*(axis+along*(radius*.56f))+Strip.Side(j)*across*(radius*.65f);
-                if(!(c is CapsuleCollider) && !(c is SphereCollider))
+                if(c && !(c is CapsuleCollider) && !(c is SphereCollider))
                     point=c.ClosestPoint(point);
                 var projected=Project(point);
                 if(projected.z<=camera.nearClipPlane || projected.x<0 || projected.y<0 || projected.x>width || projected.y>height)
@@ -253,10 +274,10 @@ namespace Nocturne
         }
         void Measure(Player self, Candidate candidate, ref int rays)
         {
-            var player=candidate.player;
-            var parts=player.PlayerBones.BodyPartColliders;
+            var player=candidate.target;
             int n=0;
-            foreach(var part in parts)
+            if(candidate.bones)
+            foreach(var part in candidate.bones.BodyPartColliders)
             {
                 if(!part)continue;
                 var c=part.Collider;
@@ -275,7 +296,21 @@ namespace Nocturne
                 if(ProjectCollider(unique[k],n-k,self,player,ref rays,out var strip))
                     strips[count++]=strip;
             }
-            if(count==0 || !mask.Render(strips,count,width,height,signal))return;
+            if(candidate.dummy!=null){
+                int remaining=candidate.dummy.Segments.Count;
+                foreach(var segment in candidate.dummy.Segments){
+                    if(rays<=0)break;
+                    if(!segment.a || !segment.b)continue;
+                    var a=segment.a.position;
+                    var b=segment.b.position;
+                    if(ProjectPart(null,(a+b)*.5f,(b-a)*.5f,segment.radius,remaining--,self,player,ref rays,out var strip))
+                        strips[count++]=strip;
+                }
+            }
+            // The camera renders real hot surfaces. Retain their details at close
+            // range. Use more assistance only for distant or veiled signatures.
+            float accent=Assisted ? .78f : candidate.practice ? .41f : .075f+.34f*Q4Signal.Smooth(Q4Signal.Unit((candidate.distance-60)/240));
+            if(count==0 || !mask.Render(strips,count,width,height,signal,accent))return;
             int key=player.GetInstanceID();
             float now=Time.unscaledTime;
             var area=mask.Detected;
@@ -287,60 +322,127 @@ namespace Nocturne
             displays[used].Set(mask,area.Pad(gap).Crop(width,height),candidate.distance);
             ++used;
         }
-        public void Scan(GameWorld world,Player self,float range,bool adaptive,int budget,float brightness=1,float sensitivity=1)
+        static Camera ActiveCamera(CameraManager manager,Player self)
+        {
+            var cam=manager?.Camera;
+            return (!cam || !cam.isActiveAndEnabled) && self is HideoutPlayer ? Camera.main : cam;
+        }
+        static T OnCamera<T>(CameraManager manager,Camera cam,T current) where T:MonoBehaviour
+        {
+            if(current && current.gameObject==cam.gameObject)return current;
+            var attached=cam.GetComponent<T>();
+            if(attached)return attached;
+            return current && manager?.Camera==cam && current.gameObject.activeInHierarchy?current:null;
+        }
+        // Keep the native thermal observer from re-enabling heat when the
+        // physical goggles are lowered again or the first-person camera changes.
+        public bool ScanNight(Player self,bool adaptive,float brightness,bool assist=false)
+        {
+            var manager=CameraManager.Instance;
+            var cam=ActiveCamera(manager,self);
+            if(!cam || !cam.isActiveAndEnabled){Reset();return true;}
+            var nv=OnCamera(manager,cam,manager?.NightVision);
+            if(!nv){Reset();return false;}
+            if(cam!=camera || nightEffect!=nv || assisted!=assist){
+                Reset();
+                camera=cam;
+                nightEffect=nv;
+                assisted=assist;
+            }
+            var hot=OnCamera(manager,cam,manager?.ThermalVision);
+            if(hot){
+                if(hot.InProcessSwitching)hot.FastForwardSwitch();
+                if(hot.On)hot.Switch(false);
+                if(hot.InProcessSwitching)hot.FastForwardSwitch();
+            }
+            nightChannel.Enable(nv,assist);
+            if(!nightChannel.Active){Reset();return false;}
+            Adjust(adaptive);
+            nightChannel.Gain(Mathf.Clamp(gain*brightness,.15f,4f));
+            return true;
+        }
+        public void Scan(GameWorld world,Player self,float range,bool adaptive,int budget,float brightness=1,float sensitivity=1,
+            ThermalVisionTemplate template=null,bool showTargets=true)
         {
             signal=Mathf.Clamp(sensitivity,.25f,2); UsedRays=0;
             var manager=CameraManager.Instance;
-            var cam=manager?.Camera;
-            var effect=manager?.NightVision;
-            if(!cam || !cam.isActiveAndEnabled || !effect || !effect.On)
-            {
-                Reset();
+            var cam=ActiveCamera(manager,self);
+            if(!cam || !cam.isActiveAndEnabled){Reset();Missing("no active player camera");return;}
+            // The native heat buffer cannot recover the near-IR image.
+            // Reuse the single NV pass so geometry, clipping, laser switches
+            // and occlusion are exactly those of EFT's night sensor.
+            if(Infrared && showTargets && ScanNight(self,adaptive,.50f*brightness,true) && Assisted){
+                ScanTargets(world,self,range,budget,true);
                 return;
             }
-            if(cam!=camera || nv!=effect)
-            {
+            var effect=OnCamera(manager,cam,manager?.ThermalVision);
+            var utilities=effect?effect.ThermalVisionUtilities:null;
+            if(!effect || utilities?.MaskDescription==null || utilities.ValuesCoefs==null){
+                // A custom range camera may not have EFT's thermal pass. Only in
+                // the hideout, use an achromatic backdrop plus measured signatures.
+                // Recheck the native pass every frame and prefer it as soon as ready.
+                if((world is HideoutGameWorld || self is HideoutPlayer) &&
+                   ScanNight(self,adaptive,brightness*.62f,true) && Assisted){
+                    ScanTargets(world,self,range,budget,showTargets);
+                    return;
+                }
+                Reset();Missing("no initialized ThermalVision on the active camera");return;
+            }
+            if(cam!=camera || heat!=effect){
                 Reset();
                 camera=cam;
-                nv=effect;
-                original=nv.Intensity;
-                originalColor=nv.Color;
-                originalMask=nv.MaskSize;
-                originalNoise=nv.NoiseIntensity;
-                nv.Color=Color.white;
-                nv.MaskSize=5;
-                nv.NoiseIntensity=0;
-                nv.Intensity=1;
-                nv.ApplySettings();
+                heat=effect;
+            }
+            used=0;
+            if(heat.InProcessSwitching)heat.FastForwardSwitch();
+            if(!channel.Bind(heat,template)){
+                Missing("thermal settings not initialized");
+                return;
+            }
+            // Some hideout cameras retain the last NV state independently of
+            // the helmet. Never feed an already-green night image into WhiteHot.
+            var night=OnCamera(manager,cam,manager?.NightVision);
+            if(night && night.InProcessSwitching)night.FastForwardSwitch();
+            if(night && night.On){
+                night.Switch(false);
+                if(night.InProcessSwitching)night.FastForwardSwitch();
+            }
+            if(!heat.On){
+                // The hideout does not run the raid thermal observer.
+                heat.Switch(true);
+                if(heat.InProcessSwitching)heat.FastForwardSwitch();
+                if(!heat.On){Missing("switch did not engage");return;}
+                heat.SetMaterialProperties();
             }
             Adjust(adaptive);
-            float level=Mathf.Clamp(gain*brightness,.08f,5f);
-            if(Mathf.Abs(level-nv.Intensity)>.009f || (!automatic && nv.Intensity!=level))
-            {
-                nv.Intensity=level;
-                nv.ApplySettings();
-            }
+            channel.Gain(Mathf.Clamp(gain*brightness,.15f,4f));
+            ScanTargets(world,self,range,budget,showTargets);
+        }
+        void ScanTargets(GameWorld world,Player self,float range,int budget,bool showTargets)
+        {
+            var cam=camera;
             frame=Time.frameCount;
             used=0;
             queue.Clear();
-            if(world?.AllAlivePlayersList==null || Screen.width<2 || Screen.height<2)return;
+            CandidateCount=0;
+            if(!showTargets || (!world && !(self is HideoutPlayer)) || Screen.width<2 || Screen.height<2){
+                tracks.Clear();return;
+            }
             width=Screen.width; height=Screen.height;
             var tr=cam.transform;
             start=tr.position; right=tr.right; up=tr.up;
             focal=.5f*height*Mathf.Abs(cam.projectionMatrix.m11);
             if(!Q4Signal.Valid(focal) || focal<1)return;
-            foreach(var p in world.AllAlivePlayersList)
-            {
-                if(!p || p==self || p.IsYourPlayer || p.HealthController?.IsAlive!=true || !p.PlayerBones || p.PlayerBones.BodyPartColliders==null)
-                    continue;
-                var aim=p.Position+Vector3.up;
-                float d=(aim-start).sqrMagnitude;
-                if(!(d>.01f && d<=range*range))continue;
-                var s=Project(aim);
-                float edge=2.15f*focal/Mathf.Max(.12f,s.z-1.6f);
-                if(s.z< -1.65f || s.x< -edge || s.y< -edge || s.x>width+edge || s.y>height+edge)continue;
-                queue.Add(new Candidate{player=p,distance=Mathf.Sqrt(d)});
-            }
+            bool practice=world is HideoutGameWorld || self is HideoutPlayer;
+            if(world && world.AllAlivePlayersList!=null)
+                foreach(var p in world.AllAlivePlayersList)
+                {
+                    if(!p || p==self || p.IsYourPlayer || p.HealthController?.IsAlive!=true || !p.PlayerBones || p.PlayerBones.BodyPartColliders==null)
+                        continue;
+                    AddTarget(new Candidate{target=p,bones=p.PlayerBones,practice=practice},p.Position+Vector3.up,range);
+                }
+            if(practice)RangeCandidates(world,self,range);
+            CandidateCount=queue.Count;
             int remaining=Mathf.Clamp(budget,128,4096);
             for(int i=0;i<queue.Count;i++)
             {
@@ -369,7 +471,7 @@ namespace Nocturne
         }
         public void Draw()
         {
-            if(used==0 || !camera || !nv || !nv.On || frame!=Time.frameCount || Screen.width!=width || Screen.height!=height)return;
+            if(used==0 || !camera || !Running || frame!=Time.frameCount || Screen.width!=width || Screen.height!=height)return;
             if(label==null)label=new GUIStyle(GUI.skin.label)
             { alignment=TextAnchor.MiddleCenter, fontStyle=FontStyle.Normal, padding=new RectOffset() };
             label.fontSize=Mathf.Clamp(Mathf.RoundToInt(height/68f),12,26);

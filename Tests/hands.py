@@ -72,9 +72,10 @@ namespace UnityEngine {
 namespace EFT {
  public enum EBodyModelPart {Body,Hands,Feet}
  public class Skin:UnityEngine.Object {public Renderer[] GetRenderers()=>new[]{new SkinnedMeshRenderer()};}
- public class Rig:UnityEngine.Object {public GameObject gameObject=new();public Dictionary<string,Transform> Bones=new();}
+ public class Rig:UnityEngine.Object {public Transform transform=new();public GameObject gameObject=new();public Dictionary<string,Transform> Bones=new();}
  public class Bones:UnityEngine.Object {public Transform[] Forearms;public Transform LeftPalm,RightPalm;}
  public class PlayerBody {
+  public Transform transform=new();
   public GameObject gameObject=new();
   public Transform MeshTransform;
   public Rig SkeletonHands=new(),SkeletonRootJoint=new();
@@ -177,6 +178,6 @@ with tempfile.TemporaryDirectory() as work:
     d=Path(work)
     (d/'Hands.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>')
     (d/'Program.cs').write_text(src,encoding="utf-8")
-    for f in ('Articulation.cs','JointNames.cs'):
+    for f in ('Articulation.cs','JointNames.cs','JointMap.cs','Boot.cs'):
         (d/f).write_bytes((root/'Client'/f).read_bytes())
     subprocess.run(['dotnet','run','--project',str(d/'Hands.csproj'),'-c','Release'],check=True,cwd=d)

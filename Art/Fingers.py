@@ -8,7 +8,7 @@ def phalanx(length,width,depth,tip=False):
        (-.70*l,.952,.94,-.06)]
  if tip:rows+=[(-.83*l,.889,.893,-.097),(-.92*l,.695,.702,-.151),(-.98*l,.562,.55,-.19),(-1.045*l,.24,.25,-.202)]
  else:rows+=[(-.86*l,.95,.931,-.043),(-l,.885,.915,-.028),(-l-.31*w,.764,.786,-.012),(-l-.53*w,.46,.49,0)]
- hull([(y,w*wx,d*dz,0,d*r) for y,wx,dz,r in rows],2,18,.84,0,2)
+ hull([(y,w*wx,d*dz,0,d*r) for y,wx,dz,r in rows],2,35,.84,0,2)
  # Three low, biased folds at the flexion joint. Lateral seams flow into the fingertip.
  for j in range(3):
   z=d*(.99+.019*C(j*1.55))
@@ -21,6 +21,8 @@ def phalanx(length,width,depth,tip=False):
   if tip and y>.52:h-=1.12*(y-.52)*4
   gp.append([((w+.16)*S(t*m),-l*y+.88*C(2*t),(.943*d+h)*C(t*m)) for t in (k*.245 for k in range(-4,5))])
  edgegrid(gp,3.8,2 if tip else 1,0,1)
+ for t in (.28,.4,.52):
+  cord([line(a,b,t)+V((0,0,.38)) for a,b in zip(gp[2][1:-1],gp[3][1:-1])],.52,5,5)
  # Lateral rolled leather, panel seams, grip at the pad.
  for sg in (-1,1):
   cord([((w+.2)*S(sg*.66),-l*t,(d+1.9)*C(sg*.66)) for t in (.26,.34,.54,.67)],.5,6 if not tip else 13,5)

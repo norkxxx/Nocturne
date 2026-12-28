@@ -8,9 +8,11 @@ def cap(t,f,r=0):
  s=math.asin((q-5)/126)
  alpha=s+f*(pi/2-s)
  return ((104+r)*S(p)*C(alpha),5+(126+r)*S(alpha),-5+(125+r+6*max(0,C(p)))*C(p)*C(alpha))
-theta=list(range(-180,180,4))
+theta=list(range(-180,180,2))
+if distant:theta=list(range(-180,180,10))
 theta=sorted(set(theta+[-46,46,-59,59]))
-skin([cap(t,k/22) for k in range(22) for t in theta],len(theta),0,0,1)
+rings=32 if distant else 52
+skin([cap(t,k/rings) for k in range(rings) for t in theta],len(theta),0,0,1)
 hull([(127,27,30,0,-5),(130,14,16,0,-5),(131.4,1,1,0,-5)],0,48,1)
 # The dome is closed above with a shallow ridge that continues down the nape.
 # Recessed sagittal spine. Its short lower return is visible above the collar.
@@ -55,9 +57,43 @@ for s in (-1,1):
 with frame(0,-8,-132,yaw=180,pitch=-6):
  plate(0,3,2,38,19,6,2,1.2)
  box(0,2,5.1,29,4,2,0,.6)
-hull([(-108,45,54,0,21),(-96,65,84,0,17),(-74,82,94,0,6),(-47,98,109,0,0),(-10,104,121,0,-2),(37,94,105,0,-4)],2,42,.88,0)
-hull([(-94,56,61,0,-21),(-78,72,92,0,-20),(-48,97,108,0,-14),(-6,102,121,0,-9),(6,102,122,0,-8)],0,40,.87,.7)
-hull([(-68,88,102,0,-15),(-63,92,105,0,-15)],2,40,.89,.45)
+# N-01. A continuous rolled rim returns inside the helmet. Unlike a solid
+# loft it has no floor across the neck. Each profile is a closed tube section.
+def neck_loop(y,rx,rz,z0,front=0,n=56):
+ out=[]
+ for j in range(n):
+  t=j*2*pi/n
+  sn=S(t)
+  out.append((rx*sgn(C(t),.92),y-front*max(sn,0)**2,z0+rz*sgn(sn,.91)))
+ return out
+def padded_ring(profile,col):
+ rings=[neck_loop(*a) for a in profile]
+ n=len(rings[0]); total=n*len(rings)
+ mesh(sum(rings,[]),[tuple(k%total for k in q) for q in bridges(n,len(rings)+1)],col,0,1)
+padded_ring([(37,94,105,-4),(-10,104,121,-2),(-48,103,116,-3,3),
+ (-68,100,111,-3,9),(-80,95,108,-3,15),(-87,90,104,-3,20),
+ (-89,86,101,-3,19),(-89,79,93,-4,18),(-86,76,89,-4,18),
+ (-79,76,90,-4,15),(-58,83,98,-3,8),(-17,93,110,-3,1),(29,85,96,-4)],2)
+# Segmented seal and retaining lip inside the aperture.
+padded_ring([(-74,95,108,-3,13),(-81,95,108,-3,16),(-86,93,106,-3,19),
+ (-88,90,103,-3,20),(-88,88,102,-3,20),(-82,91,105,-3,17)],0)
+padded_ring([(-64,84,98,-5,9),(-84,83,97,-5,18),(-90,80,94,-5,18),
+ (-92,74,89,-5,17),(-90,71,86,-5,16),(-83,70,85,-5,14),(-64,75,90,-5,8)],14)
+for row,thickness,col in [((-80,95.3,108.7,-3,16),1.25,3),((-88,87,102,-3,19),1.65,14),
+                           ((-92,74,89,-5,17),1.25,5)]:
+ cord(neck_loop(*row),thickness,col,6,True)
+for section in range(8):
+ t=pi*section/4
+ # Replace the old moulded plug with eight separate comfort pads.
+ rows=[]
+ for y,rx,rz,z0,drop in [(-83,76,92,-5,14),(-77,70,84,-5,12),
+                           (-64,69,82,-5,7),(-36,76,89,-4,2),(-27,85,100,-4,0)]:
+  row=[]
+  for j in range(9):
+   phi=t+(j-4)*.088
+   row.append((rx*C(phi),y-drop*max(0,S(phi))**2,z0+rz*S(phi)))
+  rows.append(row)
+ edgegrid(rows,7,5,.65,1,lambda p:(p.x/85,0,p.z/105))
 # Central black gasket and uninterrupted smoke lens.
 for side in [-1,1]:
  with frame(mirror=side):
@@ -74,29 +110,30 @@ for side in [-1,1]:
          (80,-4,92),(71,-10,103),(54,-20,119),(34,-29,127),(16,-23,131),(6,-21,132)]
   # Rubber-lined recess.
   slice3([(x,y,z-4.1) for x,y,z in outer],15,14,.62)
-  def gasket(t,h):
+  def visorSeal(t,h):
    return [tuple(line(a,b,t)+V((0,0,h))) for a,b in zip(outer,inner)]
   def closed(row):return row+[row[0]]
-  edgegrid([closed(gasket(t,h)) for t,h in [(0,-.8),(.21,1.3),(.72,1.4),(1,.6),(1,-1.7)]],3.7,2,0,False)
-  cord(gasket(.9,1.6),.77,14,7,True)
-  cord(gasket(.48,2),.49,0,6,True)
+  edgegrid([closed(visorSeal(t,h)) for t,h in [(0,-.8),(.21,1.3),(.72,1.4),(1,.6),(1,-1.7)]],3.7,2,0,False)
+  cord(visorSeal(.9,1.6),.77,14,7,True)
+  cord(visorSeal(.48,2),.49,0,6,True)
   # One convex optical surface. Sample each edge separately and keep the
   # butt ends inside the seal. A common UV field covers the entire shield.
   def lensline(row,j,u):
    a,b,c,d=[V(row[max(0,min(i,5))]) for i in (j-1,j,j+1,j+2)]
    return b.lerp(c,u)+.5*u*(1-u)*((1-u)*(2*b-a-c)+u*(2*c-b-d))
   glass=[]
-  for it in range(13):
-   t=it/12
+  samples=10 if distant else 15
+  for it in range(2*samples+1):
+   t=it/(2*samples)
    row=[]
-   for ix in range(31):
-    j=min(4,ix//6)
-    u=ix/6-j
+   for ix in range(5*samples+1):
+    j=min(4,ix//samples)
+    u=ix/samples-j
     top=lensline(inner[:6],j,u)
     bottom=lensline(inner[::-1][:6],j,u)
     p=top.lerp(bottom,t)
     # Cylindrical face under a shallow transverse crown.
-    crown=4*t*(1-t)*S(ix*pi/30)
+    crown=4*t*(1-t)*S(ix*pi/(5*samples))
     p.z+=-.81+1.65*crown
     row.append(tuple(p))
    glass.append(row)
@@ -107,6 +144,14 @@ for side in [-1,1]:
   cord([row[-1] for row in glass],1.21,0,6)
   # Thick brow underside beneath the shell.
   cord([(0,-5,135),(16,0,134),(34,8,130),(55,16,121),(73,24,105),(85,18,89)],1.41,14,6)
+  # Machined temple clamp and a thin secondary seal following the glazing.
+  for q in (1,-2):
+   cord([V(p)+V((.15,0,.37)) for p in glass[q][7:-2]],.38,3,7)
+  for row in (4,16):
+   v=V(glass[row][-1])
+   with frame(*v,yaw=54):
+    disk(0,0,.6,2.55,1.9,0,18)
+    bolt(0,0,1.52,1.82)
   # A single front bevel, without a second exposed layer at the temple.
   browline=[(0,-1,134),(15,4,133),(34,12,129),(54,20,120),(72,28,104),(80,24,93),(86,20,82)]
   edgegrid([[V(pt)+V((0,h,off)) for pt in browline] for h,off in [(6,-5),(1,1.1),(0,1.2),(-2,.17)]],6,0,0,1)
@@ -189,6 +234,35 @@ with frame(0,41,119.7,pitch=-16,scale=.81):
  for sign in (-1,1):
   box(0,sign*14,7.4,29,2.0,2.2,2,.35)
   for j in (-1,1):disk(sign*18,17*j,6.4,2.15,.65,0,8,.12)
+# Crown appliqués taper into the occipital rail. Rear covers incorporate
+# opposed vents with dark bottoms, padded returns and separate edge strips.
+for s in (-1,1):
+ with frame(mirror=s):
+  def crown(u,v,d=0):
+   t=79+v*60+8*S(v*pi)
+   f=.072+(.46+.09*S(pi*v))*(.5+.5*u)
+   f=f*(.86+.14*S(v*pi))+.08*(1-v)
+   return V(cap(t,f,d))
+  for u0,u1 in [(-1,-.28),(-.21,1)]:
+   patch=[]
+   for k in range(25):
+    v=k/24
+    row=[]
+    for t,h in [(0,.28),(.06,1.34),(.18,2.34),(.48,2.75),(.85,2.44),(.96,1.34),(1,.25)]:
+     row.append(crown(u0+t*(u1-u0),v,h*min(1,12*v,12*(1-v))))
+    patch.append(row)
+   edgegrid(patch,3,0,0,1,lambda p:V((-p.x,5-p.y,-p.z)).normalized())
+   cord([r[1] for r in patch],.63,3,7)
+   cord([r[-2] for r in patch],.51,2,7)
+  for j in range(5):
+   path=[crown(-.87+.42*i/10,.33+j*.094+.048*i/10,2.95) for i in range(11)]
+   cord(path,1.83,14,9)
+   cord([crown(-.87+.42*i/10,.35+j*.094+.048*i/10,2.4) for i in range(11)],.75,3,7)
+  for v in (.11,.85):
+   pt=crown(.22,v,2.3)
+   with frame(*pt,yaw=79+v*60+8*S(v*pi),pitch=-39):
+    disk(0,0,.1,4.2,1.6,2,20)
+    bolt(0,0,1,2.76)
 name('quad')
 # Origin on the mounting surface, +Y towards raised latch.
 plate(0,0,4,32,29,11,0,1.6)
@@ -207,20 +281,32 @@ for i in (-3,-1,1,3):
   box(0,23,0,31,9,35,1,1)
   bolt(-8,24,18,2.2);bolt(8,24,18,2.2)
   for z,r,d,c in [(-19,22,32,0),(-28,23,6,2),(-9,24,9,3),(5,23,21,1),(12,25,13,2),(21,24,5,3),(27,22,9,0),(31,20,3,6),(32,19,2,14)]:
-   disk(0,0,z,r,d,c,24,.35)
-  for j in range(16):
-   u=2*pi*j/16
-   box(25*C(u),25*S(u),12,2.6,3.5,12,0,.28,j*22.5)
+   disk(0,0,z,r,d,c,44,.35)
+  # Rubber cup, retaining springs and two different rolled collars.
+  for z,r,w,c0 in [(-35,21.5,1.6,2),(-33,21.6,1,3),(-17,22.2,.69,3),(3.8,23.1,.68,2),(22.5,24,.62,6),(29,22,.95,2)]:
+   gasket(0,0,z,r,w,c0,44)
+  for j in range(24):
+   u=2*pi*j/24
+   box(25*C(u),25*S(u),12,2.6,2.98,12,0,.28,j*15)
   # Separate coated objective under the front locking ring. A single UV
   # island for all four lenses leaves two dedicated tiles for the garments.
   disk(0,0,32.43,17.1,.94,0,32,.16)
   disk(0,0,32.98,15.92,.62,14,32,.12)
   glass=[]
+  opticN=20 if distant else 92
   for r in (16.15,15.35,14.4,13.6,12.7,11,9,7,5,3,1):
-   for j in range(32):
-    a=2*pi*j/32
+   for j in range(opticN):
+    a=2*pi*j/opticN
     glass.append((r*C(a),r*S(a),33.28+1.93*(1-(r/16.15)**2)))
-  n=32
+  n=opticN
   glass.append((0,0,35.21))
-  mesh(glass,bridges(n,11)+[(320+i,320+(i+1)%32,352) for i in range(32)]+[tuple(range(31,-1,-1))],9,0,1)
-  cord([(16.63*C(i*pi/16),16.63*S(i*pi/16),33.4) for i in range(32)],.54,3,6,True)
+  mesh(glass,bridges(n,11)+[(10*n+i,10*n+(i+1)%n,11*n) for i in range(n)]+[tuple(range(n-1,-1,-1))],9,0,1)
+  gasket(0,0,33.42,16.63,.54,3,56)
+  gasket(0,0,33.17,18.75,.41,0,56)
+  for j in range(6):
+   a=rad(j*60+30)
+   box(17.91*C(a),17.91*S(a),33.48,1.68,1.9,.77,3,0,j*60+30)
+   disk(17.91*C(a),17.91*S(a),33.91,.54,.27,14,8,0)
+  for j in range(-2,3):
+   a=rad(90+j*6.2)
+   box(21.9*C(a),21.9*S(a),26.4,.78,1.1,4.55 if j==0 else 2.67,6,0,j*6.2)

@@ -10,6 +10,7 @@ from contextlib import contextmanager
 art=Path(__file__).resolve().parent
 out=art.parent/'Assets'
 dataDir=out
+distant='--distant' in sys.argv
 models={}; model=None
 clothUV={}
 capUV={}
@@ -35,7 +36,12 @@ def mesh(v,faces,c=0,b=0,smooth=False,seg=1):
  for f in faces:bm.faces.new([vv[k] for k in f])
  bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
  bm.normal_update()
- if b:
+ if b and not distant:
+  if seg==1 and b>=.71 and model in ('chest','greave','tasset','brace','rig','hip','pack','boot','quad','helmet','glove'):
+   seg=2
+  # Only spend the extra highlights on visible hard-surface radii.
+  if b>=.64 and model in ('chest','greave','tasset','brace','pack','hip','helmet'):
+   seg=max(seg,3)
   edges=[e for e in bm.edges if e.is_manifold and e.calc_face_angle(0)>.45]
   if edges:bmesh.ops.bevel(bm,geom=edges,offset=b,segments=seg,affect='EDGES',clamp_overlap=True)
   bm.normal_update()
@@ -62,6 +68,9 @@ def box(x,y,z,w,h,d,c=0,b=.55,angle=0):
 def plate(x,y,z,w,h,d,c=1,b=2,k=.2):
  slab([(x+a*w,y+q*h) for a,q in [(-.5,-.35),(-.39,-.5),(.39,-.5),(.5,-.35),(.5,.31),(.5-k,.5),(k-.5,.5),(-.5,.31)]],z,d,c,b)
 def disk(x,y,z,r,d,c=0,n=12,b=.35):
+ if distant:n=min(n,14)
+ elif n>=10 and model in ('quad','helmet','chest','pack','hip','brace','greave','tasset','boot'):
+  n+=n//2 if r>5 else n//3
  skin([(x+r*C(i*2*pi/n),y+r*S(i*2*pi/n),z+k*d/2) for k in (-1,1) for i in range(n)],n,c,b,1)
 def bolt(x,y,z,r=3):
  disk(x,y,z,r,1.3,6,10,.23);disk(x,y,z+.72,r*.56,.4,14,6,0)
@@ -71,6 +80,13 @@ def sgn(v,p):return math.copysign(abs(v)**p,v)
 def hull(rows,c=4,n=32,sq=1,b=0,smooth=1):
  skin([(x+rx*sgn(C(i*2*pi/n),sq),y,z+rz*sgn(S(i*2*pi/n),sq)) for y,rx,rz,x,z in rows for i in range(n)],n,c,b,smooth)
 def cord(pts,r,c=2,n=6,loop=False):
+ if distant:
+  if r<2.1:return
+  n=4
+  if len(pts)>24 and not loop:pts=pts[:-1:3]+[pts[-1]]
+ elif model in ('chest','greave','tasset','brace','pack','hip','helmet','quad','boot','waist','shin','pauldron','sleeve','cuff','thigh'):
+  n+=3 if r>=1 else 2
+ elif model in ('jacket','rig','glove') and r>=.7:n+=2
  pts=[V(p) for p in pts];v=[];end=len(pts)-1
  up=None
  for i,p in enumerate(pts):
@@ -89,7 +105,7 @@ def pillow(x,y,z,w,h,d,c=4,r=8,edge=3,pipe=True):
  edge=min(edge,d*.44,w*.17,h*.17)
  v=[]
  for f,l in [(-1,1),(-.78,.23),(-.29,0),(.62,0),(.91,.42),(1,1)]:
-  pts=rounded(w-2*l*edge,h-2*l*edge,r-l*edge*.48,3)
+  pts=rounded(w-2*l*edge,h-2*l*edge,r-l*edge*.48,1 if distant else (7 if model in ("rig","jacket","glove") else 9))
   v.extend((x+a,y+q,z+f*d*.5) for a,q in pts)
  skin(v,len(pts),c,0,2)
  if pipe:cord([(x+a,y+q,z+d*.5-.25) for a,q in pts],.82,13,5,True)
@@ -121,7 +137,7 @@ def buckle(x,y,z,scale=1):
   box(0,0,6,14,11,2,2,.8)
   for s in (-1,1):box(0,s*18,2,27,9,7,5,1.5)
 def emit(dest=out/"nocturne.geo"):
- tmp=dest.parent/'kit.tmp'
+ tmp=dest.with_suffix(dest.suffix+'.tmp')
  with tmp.open('wb') as f:
   def write(fmt,*args):f.write(struct.pack('<'+fmt,*args))
   write('II',0x34434f4e,len(models))
@@ -131,6 +147,11 @@ def emit(dest=out/"nocturne.geo"):
     m.calc_loop_triangles()
     vs=[tuple(round(v*.001,6) for v in q.co) for q in m.vertices]
     lo,hi=[V(tuple(op(v[k] for v in vs) for k in range(3))) for op in (min,max)]
+    if distant and label in distanceParts and col not in (7,8,9):
+     # Discard only sub-pixel fittings. Keep glazing, insignia and shell profiles.
+     e=sorted(hi-lo)
+     factor=.52 if label=='quad' else 1
+     if e[2]<.026*factor or e[1]<.010*factor or e[0]<.0015*factor:continue
     center=(lo+hi)*.5
     density=.79/max(.087,max(hi-lo))
     corners=list(m.corner_normals);loops=m.loops
@@ -186,16 +207,20 @@ def emit(dest=out/"nocturne.geo"):
       if key not in lookup:lookup[key]=len(flat);flat.append(key)
       triangles.append(lookup[key])
    print(label,len(flat),len(triangles)//3,flush=True)
-   assert len(flat)<65535 and 0<len(triangles)<300000
+   assert len(flat)<=115000 and 0<len(triangles)<=450000
    write("12sII",label.encode(),len(flat),len(triangles))
    for data in flat:write("8f",*data)
    write(str(len(triangles))+'I',*triangles)
  tmp.replace(dest)
 if '--render-only' not in sys.argv:
- for file in ('Contour.py','Helmet.py','Carrier.py','Limbs.py','Loose.py','Extremities.py'):load(file)
+ for file in ('Contour.py','Forge.py','Helmet.py','Carrier.py','Limbs.py','Loose.py','Extremities.py'):load(file)
  # The negative-X arm has identical attachment geometry but no unit marks.
  models['plaincap']=[(m,c) for m,c in models['pauldron'] if c!=7]
  assert len(models['plaincap'])==len(models['pauldron'])-2
- emit()
+ if distant:
+  distanceParts="helmet quad jacket chest rig pack waist hip sleeve pauldron cuff brace thigh tasset shin greave boot plaincap".split()
+  models={k:models[k] for k in distanceParts}
+  emit(dataDir/'nocturne.lod')
+ else:emit()
 if '--preview' in sys.argv:
  load('Studio.py')

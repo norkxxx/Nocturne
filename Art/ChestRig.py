@@ -14,6 +14,15 @@ for i in range(-2,3):
     box(18*t,74,18.5,.9,28,1.2,3,0)
    for s in (-1,1):
     box(s*20,72,8,2.1,31,16,2,.63)
+  # Retaining bungee loops over the magazine, with a folded fabric pull.
+  for side in (-1,1):
+   drawcord([(side*16,44,30),(side*15,60,25),(side*12,94,22),(side*8,101,16),
+             (side*7,101,-8),(side*10,93,-19),(side*14,42,-20)],1.65,2)
+   disk(16*side,46,30.7,3.86,1.65,3,16)
+   gasket(16*side,46,31.61,2.21,.6,14,14)
+  with frame(0,100,11,pitch=-90):
+   clothband(0,0,1,23,17,5,2)
+   for u in (-8,-4,0,4,8):box(u,0,4,1.2,11,1.45,3,0)
   # Retention envelope with a broad uninterrupted face and relieved corners.
   pillow(0,-5,0,46.6,124,51,4,8,5,False)
   # Round thinned lip and lock stitches along the wrapped face.
