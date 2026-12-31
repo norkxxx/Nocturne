@@ -50,10 +50,10 @@ namespace Nocturne
             Singleton<IBotGame>.Instance=new();
             Singleton<ItemFactory>.Instance=new();
             Singleton<ObjectsFactory>.Instance=new();
-            app=new Plugin{squadGuard=new(true),armorLog=new(true),pa=new(),horn=new(),broadcast=new(),squad=new(true),revenge=new(true),
+            app=new Plugin{squadGuard=new(true),armorLog=new(true),pa=new(),horn=new(),broadcast=testVoice,squad=new(true),revenge=new(true),
                 lockExits=new(true),announcement=new(true),regroup=new(true),spatial=new(true),
                 early=new(300),late=new(480),lead=new(12),loudness=new(.7f),chance=new(100),sp=new()};
-            app.sweepVoice[0]=new();
+            app.sweepVoice[0]=testVoice;
             foreach(var pair in Operation.Normal)app.times[pair.Key]=new(1f);
             var z=new BotZone{NameZone="ZoneSanatoriumMain"};
             for(int i=0;i<60;i++) z.SpawnPoints.Add(new SpawnPoint{Id=i.ToString(),Position=new(25+8*i,0,0)});
@@ -72,7 +72,7 @@ namespace Nocturne
         string Log(){var b=new StringBuilder();timeline.AppendTo(b);return b.ToString();}
         void Announce()
         {
-            Tick(17);Check(!mission.ready,"early");
+            Tick(0);Check(mission.ready && !mission.announced,"short timer, early preparation only");
             Tick(18);Check(mission.ready && !mission.announced,"ready");
             Tick(48);Check(mission.announced && pa.played==1 && horn.played==1,"PA");
             Tick(60);Check(sp.calls==0,"wait for PA");
@@ -227,10 +227,10 @@ namespace Nocturne
             a.squad.Value=true;
             Started(World("second"));a.sp.callback(a.team[0]);
             Check(a.mission!=old && a.mission.registered.Count==0,"late callback");
-            a=New();a.sp.pending=new();a.Tick(30);
+            a=New();a.sp._botCreator.stuck=new();a.Tick(30);
             old=a.mission;
             Check(old.loading,"await profiles");
-            Started(World("next"));a.sp.pending.SetResult(a.sp.data);
+            Started(World("next"));a.sp._botCreator.stuck.SetResult(a.sp.data.Profiles[0]);
             Check(!old.ready&&!old.loading&&!a.mission.ready && a.sp.calls==0,"cancelled before completion");
             foreach(var id in new string[]{null,"","owner","member0"})
             {
@@ -279,7 +279,7 @@ namespace Nocturne
                 foreach(var seq in Orders([0,1,2,3]))
                     for(int mask=0;mask<16;mask++){New().Cycle(seq,mask);runs++;}
                 Check(runs==384,"coverage");
-                Reentry();RoutesAndUi();Delays();Load();DispatchChecks();ArmorChecks();
+                Reentry();RoutesAndUi();Delays();Load();DispatchChecks();ArmorChecks();HotfixChecks();
                 Console.WriteLine("384 squad outcomes / 24 death orders x 16 personal credit patterns. Native handlers linked, engine boundary simulated.");
                 Console.WriteLine("Re-entry, sweep persistence, callback delays, gate countdown, UI reuse, cancellation, navigation retry, I/O retry, bounded trace OK.");
                 Console.WriteLine("Cached dispatch in fixture / 4 NavMesh samples, 0 new visibility casts. Opposing squad of 50 / 4 reverse checks.");

@@ -8,7 +8,7 @@ namespace Nocturne
     public partial class Plugin
     {
         object boundProcessor;
-        Action unbindSpawn, unbindStatus;
+        Action unbindSpawn, unbindStatus, unbindPa;
         float nextConsoleCheck;
         bool consoleWarning;
         string skipReason;
@@ -17,9 +17,10 @@ namespace Nocturne
 
         void UnbindDispatch()
         {
+            if (unbindPa != null) Guard(unbindPa);
             if (unbindStatus != null) Guard(unbindStatus);
             if (unbindSpawn != null) Guard(unbindSpawn);
-            unbindStatus = unbindSpawn = null;
+            unbindPa = unbindStatus = unbindSpawn = null;
             boundProcessor = null;
         }
         // EFT may construct the processor after chainloader startup or replace it.
@@ -32,13 +33,15 @@ namespace Nocturne
                 var processor = ConsoleScreen.Processor;
                 if (processor == null || ReferenceEquals(processor, boundProcessor)) return;
                 UnbindDispatch();
-                unbindSpawn = processor.RegisterCommand("noc_spawn", (Action)(() => DispatchCommand(true)),
+                unbindSpawn = processor.RegisterCommand("noc_spawn", (Action)(() => DispatchCommand(RequestDispatch)),
                     "Вызвать отряд N.O.C. / Request N.O.C. deployment");
-                unbindStatus = processor.RegisterCommand("noc_status", (Action)(() => DispatchCommand(false)),
+                unbindStatus = processor.RegisterCommand("noc_status", (Action)(() => DispatchCommand(DispatchStatus)),
                     "Состояние отряда N.O.C. / N.O.C. deployment status");
+                unbindPa = processor.RegisterCommand("noc_pa", (Action)(() => DispatchCommand(TestWarning)),
+                    "Проверить оповещение без вызова отряда / Test the PA without deploying a squad");
                 boundProcessor = processor;
                 consoleWarning = false;
-                Logger.LogInfo("NOC console ready / noc_spawn / noc_status");
+                Logger.LogInfo("NOC console ready / noc_spawn / noc_status / noc_pa");
             }
             catch (Exception e)
             {
@@ -47,10 +50,10 @@ namespace Nocturne
                 consoleWarning = true;
             }
         }
-        void DispatchCommand(bool spawn)
+        void DispatchCommand(Func<string> command)
         {
             string result;
-            try { result = spawn ? RequestDispatch() : DispatchStatus(); }
+            try { result = command(); }
             catch (Exception e) { result = e.Message; Logger.LogError(e); }
             var line = "NOC / " + result;
             Logger.LogInfo(line);
@@ -71,7 +74,7 @@ namespace Nocturne
             if (!InRaid()) return TextNoc("Нужен активный рейд за живого игрока.", "Join a raid with a living player.");
             var d = mission;
             // A PA already in progress owns its countdown and must run exactly once.
-            if (d != null && !d.state.Eliminated && (d.spawned || (d.manual && !d.suspended) || d.announced)) return DispatchStatus();
+            if (d != null && !d.state.Eliminated && (d.spawned || (!d.suspended && (d.manual || d.announced)))) return DispatchStatus();
             if (!squad.Value) return TextNoc("Включи отряд в настройках N.O.C.", "Enable NOC / Squad first.");
             string map = RaidMap();
             if (!Operation.Combat(map)) return TextNoc("Недоступно на этой карте.", "Unavailable on this map.");
@@ -105,11 +108,18 @@ namespace Nocturne
             }
             if (d.suspended)
             {
+                if (d.pendingJob!=null && !d.pendingJob.IsCompleted)
+                    return TextNoc("Ждём отмены предыдущего запроса EFT. Повтори noc_spawn после отмены.",
+                        "Waiting for EFT cancellation. Repeat noc_spawn once it completes.");
+                if (d.audio.checking) return DispatchStatus();
                 d.suspended=false;
                 d.preparingSince=-1;
-                d.stalls=0;
-                d.individual=false;
-                d.urgent=false;
+                d.tries=0;
+                d.pendingJob=null;
+                d.announced=false;
+                d.audio.attempts=0;
+                d.audio.status=null;
+                d.nextPlacement=0;
             }
             d.manual = true;
             d.spawn = Math.Max(0, Time.time - d.start);
@@ -141,8 +151,10 @@ namespace Nocturne
                     return prefix + (d.wait ?? TextNoc("Ждём подтверждения от игры", "Awaiting game confirmation")) + " / " + confirmed;
                 return prefix + confirmed + TextNoc(" на карте, живы ", " deployed, alive ") + (4 - d.state.Dead.Count);
             }
+            if (d.suspended && d.pendingJob!=null && !d.pendingJob.IsCompleted)
+                return prefix+d.wait+TextNoc(" / ждём отмены запроса EFT"," / waiting for EFT cancellation");
             if (!string.IsNullOrEmpty(d.wait)) return prefix + d.wait;
-            if (d.loading) return prefix + $"#{d.tries} {d.phase} / {(int)(Time.unscaledTime-d.phaseAt)}/{d.limit:0}s";
+            if (d.loading) return prefix + $"prepare {d.tries}/{MaxAttempts} / {d.phase} / {(int)(Time.unscaledTime-d.phaseAt)}/{d.limit:0}s";
             if (d.manual && !d.announced) return prefix + TextNoc("Вызов уже принят", "Request pending");
             var left = Math.Max(0, (int)Math.Ceiling((d.announced ? d.lastAlert : d.spawn) - elapsed));
             return prefix + (d.announced ? (d.audio.attempts>0 ? TextNoc("Объявление","PA") : TextNoc("Выход","Dispatch")) : d.ready ? TextNoc("Отряд готов", "Ready") :

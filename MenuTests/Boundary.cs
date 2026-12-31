@@ -22,9 +22,9 @@ namespace BepInEx.Configuration
 }
 namespace UnityEngine
 {
-    public class Obj{public static implicit operator bool(Obj o)=>o!=null;}
+    public class Obj{public static void Destroy(Obj value){} public static implicit operator bool(Obj o)=>o!=null;}
     class GameObject:Obj{public bool live;public T AddComponent<T>() where T:new()=>new T();public void SetActive(bool v)=>live=v;}
-    class AudioClip:Obj{}
+    class AudioClip:Obj{public AudioClip CreateClip()=>this;}
     class AudioSource:Obj{
         public float volume,spatialBlend; public bool playOnAwake,isPlaying;
         public AudioClip clip;

@@ -1,3 +1,6 @@
+using EFT;
+using EFT.UI;
+using EFT.Communications;
 using System;
 using UnityEngine;
 namespace Nocturne
@@ -11,8 +14,8 @@ namespace Nocturne
             public bool checking;
             public string status;
         }
-        // Keep the main 2D voice off the shared plugin object. The secondary source
-        // is only an echo at the insertion point and may be culled at a distance.
+        AudioClip liveClip;
+        Deployment paTest;
         AudioSource CreateSpeaker()
         {
             var speaker=new GameObject("NOC / PA direct");
@@ -21,13 +24,64 @@ namespace Nocturne
             source.playOnAwake=false;
             return source;
         }
+        void StopWarning()
+        {
+            if (pa) { pa.Stop(); pa.clip=null; }
+            if (horn) { horn.Stop(); horn.clip=null; }
+            if (liveClip) Destroy(liveClip);
+            liveClip=null;
+        }
         void AlertNote(Deployment d,string status,bool finish=false,string info="")
         {
             d.audio.status=status;
             if (finish) d.audio.checking=false;
-            var text="PA "+status+" / group "+d.wave+" / "+(d.manual?"manual":"timer")+info;
+            var text="PA "+status+" / group "+d.wave+" / "+(d==paTest?"test":d.manual?"manual":"timer")+info;
             Trace(d,text);
             Logger.LogInfo("NOC / "+d.map+" / "+text);
+            if (finish && d==mission && (status=="FAILED" || status=="NO CLIP" || status=="UNVERIFIED"))
+                Guard(()=>NotificationManager.DisplayWarningNotification(
+                    TextNoc("N.O.C. — вызов отряда","N.O.C. — squad requested"),EFT.Communications.ENotificationDurationType.Long));
+        }
+        // Test uses the exact same playback path without touching the active wave.
+        string TestWarning()
+        {
+            if (mission?.audio.checking==true || (pa && pa.isPlaying) || paTest!=null)
+                return TextNoc("Оповещение уже звучит","PA already active");
+            if (!announcement.Value) return "PA OFF";
+            if (loudness.Value<=0) return "PA MUTED";
+            if (AudioListener.pause) return "PA / listener paused";
+            paTest=new Deployment { map="test",wave=0,voice=broadcast,start=Time.time };
+            StartWarning(paTest,0);
+            return $"PA TEST / {paTest.audio.status} / {paTest.audio.length:F2}s / volume {loudness.Value:F2} / listener {AudioListener.volume:F2}";
+        }
+        void StopTest()
+        {
+            if (paTest==null) return;
+            paTest.stop.Dispose();
+            paTest=null;
+            StopWarning();
+        }
+        void TickTest()
+        {
+            if (paTest==null) return;
+            MonitorAlert(paTest,Time.time-paTest.start);
+            if (!paTest.audio.checking) StopTest();
+        }
+        void StartWarning(Deployment d,float now)
+        {
+            if (d!=paTest) StopTest();
+            if (d.voice==null)
+            {
+                Guard(RestoreAnnouncements);
+                d.voice=d==paTest?broadcast:ForRaid(d.state);
+            }
+            if (d.voice==null)
+            {
+                d.lastAlert=Math.Max(d.lastAlert,now+lead.Value);
+                AlertNote(d,"NO CLIP",true);
+                return;
+            }
+            BeginAlert(d,now);
         }
         void BeginAlert(Deployment d,float now)
         {
@@ -36,19 +90,18 @@ namespace Nocturne
             a.checking=true;
             a.began=a.moved=a.lastCheck=now;
             a.cursor=0;
-            a.length=d.voice.length;
-            d.lastAlert=Math.Max(d.lastAlert,now+Math.Max(lead.Value,d.voice.length+.4f));
+            a.length=d.voice.Duration;
+            d.lastAlert=Math.Max(d.lastAlert,now+Math.Max(lead.Value,a.length+.4f));
             try
             {
+                StopAudition();
+                StopWarning();
                 if (a.attempts>1 || !pa || !pa.gameObject.activeInHierarchy)
                 {
-                    if (pa)
-                    {
-                        pa.Stop();
-                        Destroy(pa.gameObject);
-                    }
+                    if (pa) Destroy(pa.gameObject);
                     pa=CreateSpeaker();
                 }
+                liveClip=d.voice.CreateClip();
                 pa.enabled=true;
                 pa.loop=false;
                 pa.mute=false;
@@ -59,11 +112,11 @@ namespace Nocturne
                 pa.bypassEffects=true;
                 pa.bypassReverbZones=true;
                 pa.volume=loudness.Value;
-                pa.clip=d.voice;
+                pa.clip=liveClip;
                 pa.Play();
                 Trace(d,"ALERT");
                 AlertNote(d,a.attempts==1?"START":"RETRY",false,
-                    $" / volume {pa.volume:F2} / listener {AudioListener.volume:F2} / {d.voice.length:F2}s");
+                    $" / volume {pa.volume:F2} / listener {AudioListener.volume:F2} / {liveClip.length:F3}s / {liveClip.samples} samples");
             }
             catch(Exception e)
             {
@@ -71,13 +124,11 @@ namespace Nocturne
                 AlertNote(d,"SOURCE ERROR");
                 return;
             }
-            if (horn) Guard(() =>
+            if (horn && spatial.Value && d.anchorSet) Guard(() =>
             {
-                horn.Stop();
-                if (!spatial.Value) return;
                 horn.transform.position=d.anchor+Vector3.up*3;
                 horn.volume=loudness.Value*.22f;
-                horn.clip=d.voice;
+                horn.clip=liveClip;
                 horn.PlayDelayed(.086f);
             });
         }
@@ -89,12 +140,10 @@ namespace Nocturne
             a.lastCheck=now;
             if (!announcement.Value || loudness.Value<=0)
             {
-                if (pa) pa.Stop();
-                if (horn) horn.Stop();
+                StopWarning();
                 AlertNote(d,announcement.Value?"MUTED":"OFF",true);
                 return;
             }
-            // Respect game pause without using up the warning or forcing listener volume.
             if (AudioListener.pause)
             {
                 a.began+=dt;
@@ -102,7 +151,8 @@ namespace Nocturne
                 d.lastAlert+=dt;
                 return;
             }
-            bool playing=pa && pa.enabled && !pa.mute && pa.clip==d.voice && pa.isPlaying;
+            bool valid=d.voice.Valid(liveClip);
+            bool playing=valid && pa && pa.enabled && !pa.mute && pa.clip==liveClip && pa.isPlaying;
             bool real=playing && !pa.isVirtual;
             int samples=real ? pa.timeSamples : 0;
             if (samples>a.cursor)
@@ -111,30 +161,22 @@ namespace Nocturne
                 a.cursor=samples;
                 a.moved=now;
             }
-            // Unity resets timeSamples to zero at natural end. A long frame can skip
-            // the entire clip, so avoid replaying a completed announcement.
-            if (now-a.began >= a.length-.12f && (!playing || a.cursor>0))
+            // A native object can remain alive with zero samples. It must never
+            // satisfy the end-of-playback condition, even on the first frame.
+            if (valid && now-a.began>=a.length-.12f && (!playing || a.cursor>0))
             {
                 AlertNote(d,a.cursor>0?"PLAYED":"UNVERIFIED",true," / last sample "+a.cursor);
                 return;
             }
             if (now-a.moved<.9f) return;
-            string reason=!playing?"stopped":!real?"virtual":"stalled";
+            var reason=!valid?"invalid clip":!playing?"stopped":!real?"virtual":"stalled";
             Logger.LogWarning("NOC PA / "+reason+" / try "+a.attempts+" / sample "+a.cursor);
-            if (a.attempts==1)
+            if (a.attempts==1) BeginAlert(d,now);
+            else
             {
-                if (!d.voice)
-                {
-                    Guard(RestoreAnnouncements);
-                    d.voice=ForRaid(d.state);
-                }
-                if (d.voice)
-                {
-                    BeginAlert(d,now);
-                    return;
-                }
+                StopWarning();
+                AlertNote(d,"FAILED",true," / "+reason);
             }
-            AlertNote(d,"FAILED",true," / "+reason);
         }
     }
 }

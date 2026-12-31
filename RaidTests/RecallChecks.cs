@@ -58,7 +58,7 @@ namespace Nocturne
             for(int i=0;i<4;i++) b1.Kill(i,i<2);
             b1.RequestDispatch();b1.Tick(64);
             Check(b1.mission.wait.Contains("unique") && b1.sp.calls==1,"reject recycled profile IDs");
-            b1.DifferentTeam(2);b1.Tick(70);b1.pa.Stop();b1.Tick(83);
+            b1.DifferentTeam(2);b1.sp._botCreator.index=0;b1.Tick(70);b1.pa.Stop();b1.Tick(83);
             foreach(var bot in b1.team)b1.sp.callback(bot);
             b1.Tick(84);for(int i=0;i<4;i++)b1.Kill(i,i>=2);
             Check(b1.mission.state.Remaining==0,"two partial wipes do not count as four kills");
@@ -82,7 +82,7 @@ namespace Nocturne
             Check(p.sp.calls==1 && p.DispatchStatus().Contains("MUTED") && p.pa.played==0,"muted volume respected");
             p=New();p.announcement.Value=false;p.RequestDispatch();p.Tick(1);
             Check(p.DispatchStatus().Contains("PA OFF"),"disabled PA explicit");
-            p=New();p.pa.destroyed=true;p.broadcast.destroyed=true;p.RequestDispatch();p.Tick(1);
+            p=New();p.pa.destroyed=true;p.mission.voice=p.broadcast=null;p.RequestDispatch();p.Tick(1);
             Check(p.pa && p.pa.clip && p.pa.played==1,"lost clip and source restored");
             AudioListener.pause=true;p.Tick(6);AudioListener.pause=false;p.Tick(6.25f);
             Check(p.mission.lastAlert==18 && p.pa.played==1,"pause holds lead, no replay");

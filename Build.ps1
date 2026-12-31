@@ -24,7 +24,7 @@ Copy-Item 'Server/bin/Release/net10.0/Nocturne.Server.dll' $server -Force
 New-Item -ItemType Directory -Force -Path "$plugin/Assets" | Out-Null
 Copy-Item 'Assets/black-clearance.png','Assets/noc-sweep.wav','Assets/NOC.png','Assets/noc-alert.wav','Assets/noc-pa.wav','Assets/nocturne.geo','Assets/noc-albedo.tga','Assets/noc-normal.tga','Assets/noc-finish.tga' "$plugin/Assets/" -Force
 Get-ChildItem 'Assets' -Filter 'noc-sweep-?.wav' | Copy-Item -Destination "$plugin/Assets/" -Force
-Copy-Item 'NOCTURNE-RU.md','README-EN.md','README-RU.md' 'release/' -Force
+Copy-Item 'NOCTURNE-RU.md','README-EN.md','README-RU.md','WEAVE-MESHES.md','HF1-RU.md' 'release/' -Force
 dotnet run -c Release --project Tests/Tests.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Validation failed' }
 dotnet run -c Release --project ReceiverTests/ReceiverTests.csproj

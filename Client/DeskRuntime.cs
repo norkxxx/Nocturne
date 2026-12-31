@@ -153,7 +153,7 @@ namespace Nocturne
             lastPage=desk.Page;
             desk=null;choices.Clear();inspectedProfile=null;
             if(veil)veil.SetActive(false);
-            if(audition)audition.Stop();
+            StopAudition();
             Cursor.lockState=oldLock;Cursor.visible=oldVisible;
             ClearPanel();
         }
@@ -166,7 +166,7 @@ namespace Nocturne
         Inventory PanelInventory()=>local?local.Inventory:PanelProfile()?.Inventory;
         void SwitchPage()
         {
-            if(audition)audition.Stop();
+            StopAudition();
             choices.Clear();
             if(desk.Page==2)Weapons();
             nextRead=0; ReadTab();
@@ -257,15 +257,23 @@ namespace Nocturne
             HideDesk();
             try{if(experiment)OpenExperiment(weapon);else Open(weapon);}catch{Close();throw;}
         }
+        void StopAudition()
+        {
+            if(!audition)return;
+            audition.Stop();
+            var clip=audition.clip;
+            audition.clip=null;
+            if(clip)Destroy(clip);
+        }
         void Listen(int mode)
         {
-            if(audition)audition.Stop();
+            StopAudition();
             if(mode!=0){
                 if(pa&&pa.isPlaying){desk.Feedback=desk.L("Идёт объявление в рейде|Raid announcement in progress");return;}
-                AudioClip clip=mode==1?broadcast:sweepVoice[0];
-                if(!clip){desk.Feedback=desk.L("Запись недоступна|Clip unavailable");return;}
+                var clip=mode==1?broadcast:sweepVoice[0];
+                if(clip==null){desk.Feedback=desk.L("Запись недоступна|Clip unavailable");return;}
                 if(!audition){audition=gameObject.AddComponent<AudioSource>();audition.playOnAwake=false;audition.spatialBlend=0;}
-                audition.clip=clip;audition.volume=desk.Get(Dial.Volume);audition.Play();
+                audition.clip=clip.CreateClip();audition.volume=desk.Get(Dial.Volume);audition.Play();
             }
             desk.AudioOn=mode!=0;
         }

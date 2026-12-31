@@ -4,7 +4,7 @@
 
 **Four operators. One exit.** A standalone mod for SPT 4.1.x by [Nork](https://github.com/norkxxx).
 
-[Download Nocturne 1.0.0 for SPT 4.1.x](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0-exterior-r3/Nocturne-1.0.0-SPT-4.1.x.zip) · [Release notes](https://github.com/norkxxx/Nocturne/releases/tag/v1.0.0-exterior-r3) · [Watch the teaser](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Teaser.mp4) · [Руководство на русском](NOCTURNE-RU.md)
+[Download Nocturne 1.0.0 HF1 for SPT 4.1.x](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0-exterior-r3/Nocturne-1.0.0-SPT-4.1.x.zip) · [Release notes](https://github.com/norkxxx/Nocturne/releases/tag/v1.0.0-exterior-r3) · [Watch the teaser](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Teaser.mp4) · [Руководство на русском](NOCTURNE-RU.md)
 
 Three short tones cut through the raid. A voice on the PA orders everyone out. Check your extracts. The N.O.C. team has arrived, and the last open route is close to where they entered.
 
@@ -13,7 +13,7 @@ You can try to slip past them, take a transit, or stay and fight. If you kill al
 > [!IMPORTANT]
 > **Player cheats are off by default.** Solo settings are opt-in. The panel does not pause the raid.
 
-**Exterior R3 · 1.0.0.** Close the game and server. Back up any custom audio. Extract `Nocturne-1.0.0-SPT-4.1.x.zip` beside `EscapeFromTarkov.exe`, replacing both DLLs and the full Assets folder together. Keep your map settings and sweep file.
+**Exterior R3 · 1.0.0 HF1.** The full ZIP includes the client, server, assets and verification tools. Close the game and server, back up custom WAV files and extract the ZIP next to `EscapeFromTarkov.exe`. Replace the existing files when upgrading. Check for `forge-prism HF1` in the client log and run `noc_pa` to test the announcement without spawning bots.
 
 **Solo SPT.** Invulnerability, weight override, unlimited stamina, food and water override, uniform bonuses, fabric armor, reduced wear and Twisted start off. Opt in with Insert or F12. The new `[Solo]` section ignores the previous eight switches. Normal gear wear applies with the override off. Salvo guard applies only to NOC squad members.
 
@@ -33,13 +33,13 @@ At 2000/2500 durability or above, an individual hit can cost at most 15% of the 
 
 **Validation.** Check `NOC ARMOR` at arrival for `N-01 5/5` and `N-02 15/15 + 15/15`. With `Armor log` on, the first 80 native armor and health entries per operator include the ammo ID, collider and native response or the section condition and damage before and after the limit. The `noc_status` guard count tracks reduced damage events for the current squad. A shot may cause several events.
 
-**Preparation.** Squad preparation pauses after three phase timeouts or a total of 120 seconds of attempts. Use `noc_status` to see the last phase and `noc_spawn` to resume. Placement, announcements and the game's spawn confirmation are separate. The deadline does not guarantee arrival. Sweep credit waits for all four confirmations.
+**Preparation.** The mod starts up to 120 seconds before the announcement. Preparation pauses after three failed attempts or 150 seconds. Once EFT finishes cancelling the last request, `noc_spawn` resumes the group.
 
 ### Calling another squad
 
 Reserve defaults to 30 minutes from raid start. An early `noc_spawn` brings forward the scheduled squad. Even if it dies, the original timer cannot send another squad. During preparation or while anyone in the squad survives, the command reports status. After four confirmed deaths, enter `noc_spawn` again to request the next squad, shown as `#2`, `#3` and so on. Personal kills must come from the same squad. A raid can consume at most one sweep stage.
 
-Each group, including a manual recall, gets a warning once its loadout and positions are ready. In the Insert menu enable announcements or check **F12 → NOC** for `PA` and `PA volume` (65% by default). Use `noc_status` to check playback.
+Use `noc_pa` to test the three tones and voice without requesting a squad. Check F12 → NOC for PA and PA volume. The mod creates a fresh Unity clip from PCM at playback time and retries once if it loses the audio data.
 
 | Status | Meaning |
 |---|---|
@@ -53,11 +53,11 @@ With exit control enabled, each new group waits for four confirmations and a via
 
 ### Reserve and sweeps
 
-Open **Insert → N.O.C. → Maps and timing → Reserve** or **F12 → NOC minutes → rezervbase**. The default is 30 minutes from raid entry with the standard 100% chance. Zero disables normal deployments on Reserve. Manual calls and sweeps remain available. Try 1 minute at 100% before a test raid. The PA should start around 00:48 if profiles and positions are ready. A delayed group waits for the entire announcement.
+Open **Insert → N.O.C. → Maps and timing → Reserve** or **F12 → NOC minutes → rezervbase**. The default is 30 minutes from raid entry with the standard 100% chance. Zero disables normal deployments on Reserve. Manual calls and sweeps remain available. Try 1 minute at 100% before a test raid. The PA should start around 00:48. A delayed group waits for the entire announcement.
 
 Only four unique confirmations consume a sweep stage. Early death or extraction with zero to three confirmations preserves the stage. Death later in the raid leaves it consumed. Four personal kills in a normal encounter, including a manual dispatch, immediately arm the next three sweep encounters by default. Kills during a sweep do not extend it.
 
-Use `noc_status` to see the attempt number, stage and elapsed time. After 30 seconds in `PROFILES`, the next attempt requests profiles individually with 20 seconds per request. A stalled `POOL` stage retries the same outfitted group at higher priority after 45 seconds. Retry delay is three seconds. After three timeouts use `noc_spawn` to resume. The same squad can only be submitted once. The PA starts after preparation and placement. If exit control is enabled, it waits for all four confirmations and a usable escape route.
+Use `noc_status` to check the current `PROFILE` slot (up to 45 seconds each) or `POOL` (up to 65 seconds). Retries preserve successful work and wait at least three seconds. The squad is submitted once, with all four profiles.
 
 ### Equipment
 
@@ -70,9 +70,10 @@ In a standalone raid, open the game console, type a command and press Enter. Ena
 | Command | Result |
 | --- | --- |
 | `noc_status` | Shows the map, elapsed time, countdown, preparation, delays and confirmed operators. |
-| `noc_spawn` | Skips the map timer and chance check. After group preparation and placement, three tones and a voice announcement play. |
+| `noc_spawn` | Starts the warning and brings the squad forward, reusing preparation work. |
+| `noc_pa` | Tests the PA without requesting bots. |
 
-Enable Announcements to hear the PA. Manual deployment uses the same volume, spatial echo and lead as automatic deployment. The default lead is 12 seconds and longer clips can finish. Sweeps use the sweep recording. Check `noc_status` for the countdown. Repeating the command leaves playback intact. With announcements off, dispatch proceeds as soon as the squad and positions are ready.
+Manual calls start the warning immediately. Scheduled warnings follow the map timer. Loading or placement can delay arrival. Spatial echo requires an available spawn position. The squad waits for the warning to finish.
 
 The player must be alive. The command accelerates an existing sweep and reuses pending work. Repeating it during deployment reports status. After four confirmed deaths the command calls another squad. Exit lockdown and personal kill rules still apply. The Labs default of 25 minutes is measured from raid start.
 
@@ -84,7 +85,7 @@ Confirmed N.O.C. operators keep their jacket and pants if a pooled raider skin r
 
 ## Install or update
 
-**1.0.0 · forge-solo** keeps five protective inserts and one N-01 shroud for Q4, GPNVG or TATM. Remove any accessories attached via old extra slots before updating. Install the updated client and all patch assets together. Look for `NOCTURNE 1.0.0 · forge-solo` and `NOC / models ready 29` in the BepInEx log.
+**1.0.0 · forge-prism HF1** keeps five protective inserts and one N-01 shroud for Q4, GPNVG or TATM. Remove any accessories attached via old extra slots before updating. Install both DLLs and the assets together. Look for `NOCTURNE 1.0.0 · forge-prism HF1` and `NOC / models ready 29` in the BepInEx log.
 
 Two tabs suspend the broader groin protector below the belt. The N-03 straps and padding share a smooth curve. The N-04 compact window mounts the bag directly on the preview turntable and shows its icon while the model is unavailable.
 
@@ -283,7 +284,7 @@ Back up your profiles first. Restoring a pre-installation backup and removing bo
 
 ## Build from source
 
-For the complete development tree, including large binary assets, extract the [source archive with Blender scene](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-source-Blender.zip). A Git clone includes the baked assets. The editable Blender scene is in the source ZIP. With the .NET 10 SDK and a local SPT 4.1.x installation, run the following from the source root in PowerShell.
+For the complete development tree, including large binary assets, extract the [source archive with Blender scene](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0-exterior-r3/Nocturne-1.0.0-source-Blender.zip). A Git clone includes the baked assets. The editable Blender scene is in the source ZIP. With the .NET 10 SDK and a local SPT 4.1.x installation, run the following from the source root in PowerShell.
 
 ```powershell
 ./Build.ps1 -SPT 'D:\SPT'
@@ -291,6 +292,6 @@ For the complete development tree, including large binary assets, extract the [s
 
 The script verifies the pinned reference, builds the client and server, runs the test suites and writes the package to `release/`. The [art guide](Art/Release/README.md) covers the inventory renderer and teaser.
 
-[Media kit](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Media.zip) · [SHA-256 checksums](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/SHA256SUMS.txt)
+[Media kit](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0/Nocturne-1.0.0-Media.zip) · [SHA-256 checksums](https://github.com/norkxxx/Nocturne/releases/download/v1.0.0-exterior-r3/SHA256SUMS.txt)
 
 *The images and teaser show studio renders of the mod’s models and UI previews. They were produced outside a live raid.*

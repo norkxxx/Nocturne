@@ -4,13 +4,13 @@
 
 Three short tones interrupt the raid. BASTION and MANTIS carry Mk47s, BREACH brings a drum-fed Saiga and GRIM carries a PKM. The team treats every other combatant as hostile. Once all four operators are confirmed, one eligible extraction stays open. Map transits keep their normal rules.
 
-**Forge Solo · 1.0.0.** Close the game and server. Back up any custom audio. Extract `Nocturne-1.0.0-SPT-4.1.x.zip` beside `EscapeFromTarkov.exe`, replacing both DLLs and the full Assets folder together. Keep your map settings and sweep file.
+**Exterior R3 · 1.0.0 HF1.** The full ZIP includes the client, server, assets and verification tools. Close the game and server, back up custom WAV files and extract the ZIP next to `EscapeFromTarkov.exe`. Replace the existing files when upgrading. Check for `forge-prism HF1` in the client log and run `noc_pa` to test the announcement without spawning bots.
 
 **Solo SPT.** Invulnerability, weight override, unlimited stamina, food and water override, uniform bonuses, fabric armor, reduced wear and Twisted start off. Opt in with Insert or F12. The new `[Solo]` section ignores the previous eight switches. Normal gear wear applies with the override off. Salvo guard applies only to NOC squad members.
 
 **Fika.** Clients keep gear visuals only. Commands, squad timers, the control panel and gameplay effects are disabled. Headless installs no client hooks. The Fika server blocks kit delivery, wardrobe recovery and model writes for all names. Access stays locked without a solo confirmation from `/nocturne/access`. If locked on standalone SPT, check both DLL versions and restart the game after the server is ready.
 
-**Geometry.** The 29 close meshes contain 1,375,630 triangles in total. The 18 distant meshes contain 169,892. Look for `NOCTURNE 1.0.0 · forge-solo` and `LOD=18` in solo logs.
+**Geometry.** Check for `LOD=4` and `forge-prism HF1` in the Exterior R3 client log.
 
 ### NOC squad protection
 
@@ -22,13 +22,13 @@ At 2000/2500 durability or above, an individual hit can cost at most 15% of the 
 
 **Validation.** Check `NOC ARMOR` at arrival for `N-01 5/5` and `N-02 15/15 + 15/15`. With `Armor log` on, the first 80 native armor and health entries per operator include the ammo ID, collider and native response or the section condition and damage before and after the limit. The `noc_status` guard count tracks reduced damage events for the current squad. A shot may cause several events.
 
-**Preparation.** Squad preparation pauses after three phase timeouts or a total of 120 seconds of attempts. Use `noc_status` to see the last phase and `noc_spawn` to resume. Placement, announcements and the game's spawn confirmation are separate. The deadline does not guarantee arrival. Sweep credit waits for all four confirmations.
+**Preparation.** The mod starts up to 120 seconds before the announcement. Preparation pauses after three failed attempts or 150 seconds. Once EFT finishes cancelling the last request, `noc_spawn` resumes the group.
 
 ### Calling another squad
 
 Reserve defaults to 30 minutes from raid start. An early `noc_spawn` brings forward the scheduled squad. Even if it dies, the original timer cannot send another squad. During preparation or while anyone in the squad survives, the command reports status. After four confirmed deaths, enter `noc_spawn` again to request the next squad, shown as `#2`, `#3` and so on. Personal kills must come from the same squad. A raid can consume at most one sweep stage.
 
-Each group, including a manual recall, gets a warning once its loadout and positions are ready. In the Insert menu enable announcements or check **F12 → NOC** for `PA` and `PA volume` (65% by default). Use `noc_status` to check playback.
+Use `noc_pa` to test the three tones and voice without requesting a squad. Check F12 → NOC for PA and PA volume. The mod creates a fresh Unity clip from PCM at playback time and retries once if it loses the audio data.
 
 | Status | Meaning |
 |---|---|
@@ -42,11 +42,11 @@ With exit control enabled, each new group waits for four confirmations and a via
 
 ### Reserve and sweeps
 
-Open **Insert → N.O.C. → Maps and timing → Reserve** or **F12 → NOC minutes → rezervbase**. The default is 30 minutes from raid entry with the standard 100% chance. Zero disables normal deployments on Reserve. Manual calls and sweeps remain available. Try 1 minute at 100% before a test raid. The PA should start around 00:48 if profiles and positions are ready. A delayed group waits for the entire announcement.
+Open **Insert → N.O.C. → Maps and timing → Reserve** or **F12 → NOC minutes → rezervbase**. The default is 30 minutes from raid entry with the standard 100% chance. Zero disables normal deployments on Reserve. Manual calls and sweeps remain available. Try 1 minute at 100% before a test raid. The PA should start around 00:48. A delayed group waits for the entire announcement.
 
 Only four unique confirmations consume a sweep stage. Early death or extraction with zero to three confirmations preserves the stage. Death later in the raid leaves it consumed. Four personal kills in a normal encounter, including a manual dispatch, immediately arm the next three sweep encounters by default. Kills during a sweep do not extend it.
 
-Use `noc_status` to see the attempt number, stage and elapsed time. After 30 seconds in `PROFILES`, the next attempt requests profiles individually with 20 seconds per request. A stalled `POOL` stage retries the same outfitted group at higher priority after 45 seconds. Retry delay is three seconds. After three timeouts use `noc_spawn` to resume. The same squad can only be submitted once. The PA starts after preparation and placement. If exit control is enabled, it waits for all four confirmations and a usable escape route.
+Use `noc_status` to check the current `PROFILE` slot (up to 45 seconds each) or `POOL` (up to 65 seconds). Retries preserve successful work and wait at least three seconds. The squad is submitted once, with all four profiles.
 
 ### Equipment
 
@@ -59,9 +59,10 @@ In a standalone raid, open the game console, type a command and press Enter. Ena
 | Command | Result |
 | --- | --- |
 | `noc_status` | Shows the map, elapsed time, countdown, preparation, delays and confirmed operators. |
-| `noc_spawn` | Skips the map timer and chance check. After group preparation and placement, three tones and a voice announcement play. |
+| `noc_spawn` | Starts the warning and brings the squad forward, reusing preparation work. |
+| `noc_pa` | Tests the PA without requesting bots. |
 
-Enable Announcements to hear the PA. Manual deployment uses the same volume, spatial echo and lead as automatic deployment. The default lead is 12 seconds and longer clips can finish. Sweeps use the sweep recording. Check `noc_status` for the countdown. Repeating the command leaves playback intact. With announcements off, dispatch proceeds as soon as the squad and positions are ready.
+Manual calls start the warning immediately. Scheduled warnings follow the map timer. Loading or placement can delay arrival. Spatial echo requires an available spawn position. The squad waits for the warning to finish.
 
 The player must be alive. The command accelerates an existing sweep and reuses pending work. Repeating it during deployment reports status. After four confirmed deaths the command calls another squad. Exit lockdown and personal kill rules still apply. The Labs default of 25 minutes is measured from raid start.
 
@@ -73,7 +74,7 @@ Confirmed N.O.C. operators keep their jacket and pants if a pooled raider skin r
 
 ## Install
 
-**1.0.0 · forge-solo** keeps five protective inserts and one N-01 shroud for Q4, GPNVG or TATM. Remove any accessories attached via old extra slots before updating. Install the updated client and all patch assets together. Look for `NOCTURNE 1.0.0 · forge-solo` and `NOC / models ready 29` in the BepInEx log.
+**1.0.0 · forge-prism HF1** keeps five protective inserts and one N-01 shroud for Q4, GPNVG or TATM. Remove any accessories attached via old extra slots before updating. Install both DLLs and the assets together. Look for `NOCTURNE 1.0.0 · forge-prism HF1` and `NOC / models ready 29` in the BepInEx log.
 
 Two tabs suspend the broader groin protector below the belt. The N-03 straps and padding share a smooth curve. The N-04 compact window mounts the bag directly on the preview turntable and shows its icon while the model is unavailable.
 
@@ -82,7 +83,7 @@ If cold surfaces look too dark, raise **F12 → NOCTURNE → Q4 → Thermal floo
 Inspect N-01 with and without Q4, N-02, N-03 and N-04. Rotate and zoom, then open a regular item. Check the chin, shoulders and pelvic panels on a PMC and N.O.C. operators with weapons raised. Test both Q4 modes while moving in Blood Test Range. Metering now samples a private copy without inserting an image effect. If a render texture is unavailable, the manual level applies. Expect a dark thermal backdrop and light targets. If the EFT ramp is already reversed, disable **F12 → NOCTURNE → Q4 → Reverse thermal ramp**. Choose one archive.
 
 1. Close the game and server. Back up the entire `SPT_Runtime/user/profiles` directory outside the game folder.
-2. Use **Nocturne-1.0.0-SPT-4.1.x.zip** for both new installs and upgrades. Back up custom audio before replacing files.
+2. Back up your custom audio. Use the complete `Nocturne-1.0.0-SPT-4.1.x.zip` with HF1 for both new installations and upgrades.
 3. Extract one archive next to `EscapeFromTarkov.exe` and merge folders. Replace the old files. Check that the game root contains `BepInEx/plugins/Nocturne/Nocturne.dll` and `SPT_Runtime/user/mods/Nocturne/Nocturne.Server.dll`. Keep both components at version 1.0.0.
 4. Optionally run `Tools/Nocturne/verify.cmd` with the .NET 10 runtime on your PATH. It checks eleven runtime files and looks for duplicate DLL names. Review any FAIL entries. CUSTOM AUDIO identifies a replacement 24 kHz mono PCM16 WAV. The check leaves the installation untouched.
 5. Start the server, then the client. Press **Insert** in the menu or raid. Apply changes before closing the panel. Russian EFT clients get the Russian interface. Other locales use English. The PA recordings are in Russian.

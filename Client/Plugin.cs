@@ -259,7 +259,7 @@ namespace Nocturne
             Hook(typeof(ArmorComponent), "GetBothColliders", nameof(AdaptBody), true);
             Hook(typeof(ArmorComponent), "GetBothArmorPlates", nameof(AdaptPlates), true);
             Hook(typeof(ArmorComponent), "ApplyDurabilityDamage", nameof(Wear));
-            Logger.LogInfo("NOCTURNE 1.0.0 · forge-prism · " + panelKey.Value + " / F12");
+            Logger.LogInfo("NOCTURNE 1.0.0 · forge-prism HF1 · " + panelKey.Value + " / F12");
         }
         void Hook(Type t, string name, string method, bool post = false)
         {
@@ -426,11 +426,7 @@ namespace Nocturne
                 Destroy(veil);
             LeaveOperation();
             cached = null;
-            if (broadcast)
-                Destroy(broadcast);
-            foreach (var clip in sweepVoice)
-                if (clip)
-                    Destroy(clip);
+            Guard(StopWarning);
             if (horn)
                 Destroy(horn.gameObject);
             if (pa)

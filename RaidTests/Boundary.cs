@@ -18,6 +18,7 @@ namespace UnityEngine {
     public class Object {
         public static implicit operator bool(Object o)=>o!=null && !o.destroyed;
         public bool destroyed;
+        public static void Destroy(Object o){o.destroyed=true;}
         public static void Destroy(GameObject o){o.activeInHierarchy=false;}
         public static T FindObjectOfType<T>()=>Singleton<T>.Instance;
         public Transform transform=new();
@@ -34,7 +35,18 @@ namespace UnityEngine {
     public class Collider:Object {public bool enabled=true;public Bounds bounds=new();}
     public class Bounds {public Vector3 center;public float SqrDistance(Vector3 p)=>MathF.Pow(Vector3.Distance(center,p),2);}
     public static class Time {public static float time;public static float unscaledTime=>time;}
-    public class AudioClip:Object {public float length=9;}
+    public class AudioClip:Object {
+        public static int invalidCreates;
+        public int samples,channels,frequency;
+        public float[] data;
+        public float length=>frequency>0?(float)samples/frequency:0;
+        public static AudioClip Create(string name,int count,int channels,int hz,bool stream){
+            var clip=new AudioClip{samples=count,channels=channels,frequency=hz};
+            if(invalidCreates>0){invalidCreates--;clip.samples=0;}
+            return clip;
+        }
+        public bool SetData(float[] buffer,int offset){data=buffer;return true;}
+    }
     public class AudioSource:Object {
         public bool isPlaying,enabled=true,mute,loop,playOnAwake,bypassEffects,bypassReverbZones,isVirtual=false;
         public int priority;
@@ -145,13 +157,18 @@ namespace EFT {
     public interface ITokenGetter {CancellationToken GetCancelToken();}
     public class IBotCreator {
         public BotSpawner owner;
-        public int attempts, individual;
+        public int attempts, individual, index;
+        public Func<int,Task<Profile>> provider;
         public CancellationToken token;
         public TaskCompletionSource<Profile> stuck=null;
         public Task<Profile> GenerateProfile(BotCreationData data,CancellationToken cancel,bool take) {
             if (!take) throw new Exception("consume profiles");
             token=cancel;
-            return stuck?.Task??Task.FromResult(owner.data.Profiles[individual++%4]);
+            if(data.request.group.ShallBeGroup.size!=1)throw new Exception("Expect one profile per request");
+            individual++;
+            if(provider!=null)return provider(individual);
+            if(stuck!=null)return stuck.Task;
+            return Task.FromResult(owner.data.Profiles[index++%4]);
         }
     }
     public class IBotGame {public BotsController BotsController=new();}
@@ -180,7 +197,8 @@ namespace EFT {
     public class BotCreationData {
         public List<Profile> Profiles=new();
         public BotCreationData() {}
-        public BotCreationData(GetProfileDataParams req) {}
+        public GetProfileDataParams request;
+        public BotCreationData(GetProfileDataParams req) {request=req;}
         public void AddProfiles(List<Profile> list){Profiles.AddRange(list);}
         public static Task<BotCreationData> Create(GetProfileDataParams req,IBotCreator creator,int n,ITokenGetter gate){
             creator.attempts++;
@@ -201,7 +219,7 @@ namespace EFT {
         public List<ISpawnPoint> points;
         public CancellationToken GetCancelToken()=>CancellationToken.None;
         public void SpawnBotsInZoneOnPositions(List<ISpawnPoint> p,BotZone z,BotCreationData d,Action<BotOwner> onJoin){
-            if (!d.Profiles.SequenceEqual(data.Profiles) || p.Count!=4) throw new Exception("dispatch");
+            if (!d.request.group.ShallBeGroup.a || d.request.group.ShallBeGroup.size!=4 || !d.Profiles.SequenceEqual(data.Profiles) || p.Count!=4) throw new Exception("dispatch");
             points=p;callback=onJoin;calls++;
         }
     }
@@ -278,7 +296,10 @@ namespace EFT.UI.BattleTimer {
     }
 }
 namespace Nocturne {
-    public static class Fixtures {public static void Apply(Profile p,int slot,string group,BotDifficulty difficulty){}}
+    public static class Fixtures {
+        public static Action<int> Before;
+        public static void Apply(Profile p,int slot,string group,BotDifficulty difficulty){Before?.Invoke(slot);}
+    }
     public class Sink {
         public int errors;
         public void LogError(object m){errors++;}
@@ -287,7 +308,9 @@ namespace Nocturne {
         public void Dispose(){}
     }
     public partial class Plugin:UnityEngine.Object {
-        void RestoreAnnouncements(){if(!broadcast)broadcast=new AudioClip();}
+        string Media(string name)=>Path.Combine(root,name);
+        void StopAudition(){}
+        static readonly PaRecording testVoice=new PaRecording(new float[9*8000],1,8000);
         static Plugin app;
         static Player local;
         static GameWorld world;

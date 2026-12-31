@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Shared.cs;../Client/SquadArmor.cs;../Client/RaidLifetime.cs;../Client/DispatchConsole.cs;../Client/Deployment.cs;../Client/AnnouncementPlayback.cs;../Client/Exits.cs;../Client/Patrol.cs;../Client/Cordon.cs;../Client/Operation.cs;../Client/SweepFile.cs;../Client/RaidTrace.cs" />
+    <EmbeddedResource Include="../Assets/noc-alert.wav;../Assets/noc-pa.wav;../Assets/noc-sweep.wav" LogicalName="Nocturne.%(Filename)%(Extension)" />
+    <Compile Include="../Shared.cs;../Client/SquadArmor.cs;../Client/RaidLifetime.cs;../Client/DispatchConsole.cs;../Client/Deployment.cs;../Client/AnnouncementPlayback.cs;../Client/PaRecording.cs;../Client/Exits.cs;../Client/Patrol.cs;../Client/Cordon.cs;../Client/Operation.cs;../Client/SweepFile.cs;../Client/RaidTrace.cs" />
   </ItemGroup>
 </Project>

@@ -112,11 +112,11 @@ namespace Nocturne
             Check(Hit(p,chest,front)==195 && a.mission.guarded==0,"stale team unprotected");
             a=New();a.sp.data.Profiles.Clear();a.RequestDispatch();a.Tick(1);
             for(int i=6;i<=121;i+=5)a.Tick(i);
-            Check(a.mission.suspended && a.DispatchStatus().Contains("120s") && !a.mission.announced && !a.mission.cordon.Closed,"total budget across repeated errors");
-            a.DifferentTeam(1);a.RequestDispatch();a.Tick(122);
+            Check(a.mission.suspended && a.DispatchStatus().Contains("3/3") && a.mission.tries==3 && a.mission.announced && !a.mission.cordon.Closed,"total budget across repeated errors");
+            a.DifferentTeam(1);a.sp._botCreator.index=0;a.RequestDispatch();a.Tick(122);
             Check(a.mission.announced && a.mission.preparingSince==122,"resume starts a fresh budget");
             DisposeWorld(world);
-            Console.WriteLine("Guard OK, 26 colliders, simulated 3 x 195/88, blast and fragments, worn and missing pieces, independent squads, 120s preparation deadline.");
+            Console.WriteLine("Guard OK, 26 colliders, simulated 3 x 195/88, blast and fragments, worn and missing pieces, independent squads, bounded preparation retries.");
         }
     }
 }
